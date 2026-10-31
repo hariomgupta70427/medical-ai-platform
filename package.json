@@ -22,6 +22,8 @@
     "@radix-ui/react-slot": "^1.1.0",
     "@radix-ui/react-tabs": "^1.1.1",
     "@radix-ui/react-toast": "^1.2.2",
+    "@react-three/drei": "9.114.3",
+    "@react-three/fiber": "8.17.10",
     "@t3-oss/env-nextjs": "^0.11.1",
     "better-auth": "^1.2.7",
     "class-variance-authority": "^0.7.0",
@@ -34,12 +36,14 @@
     "react-dom": "18.3.1",
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7",
+    "three": "0.169.0",
     "zod": "^3.23.8"
   },
   "devDependencies": {
     "@types/node": "^20.16.11",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
+    "@types/three": "0.169.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
     "eslint-config-next": "14.2.20",
