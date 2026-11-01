@@ -3,12 +3,10 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { createSession } from "@/lib/auth";
 import { execute, nowIso, query } from "@/lib/db";
+import { appOrigin } from "@/lib/app-origin";
+import { safeNext } from "@/lib/safe-next";
 
 export const runtime = "nodejs";
-
-function appOrigin(req: Request): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
-}
 
 type GoogleUser = { sub: string; email?: string; name?: string; email_verified?: boolean };
 
@@ -16,10 +14,18 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const code = url.searchParams.get("code");
   const state = url.searchParams.get("state");
+  const providerError = url.searchParams.get("error");
   const savedState = cookies().get("mediai_oauth_state")?.value;
+  const savedNext = cookies().get("mediai_oauth_next")?.value;
   const origin = appOrigin(req);
 
   cookies().set({ name: "mediai_oauth_state", value: "", path: "/", maxAge: 0 });
+  cookies().set({ name: "mediai_oauth_next", value: "", path: "/", maxAge: 0 });
+
+  // Google sends ?error=access_denied when the user cancels the consent screen.
+  if (providerError) {
+    return NextResponse.redirect(`${origin}/login?error=google_denied`);
+  }
 
   if (!code || !state || !savedState || state !== savedState) {
     return NextResponse.redirect(`${origin}/login?error=google_state`);
@@ -74,7 +80,7 @@ export async function GET(req: Request) {
     }
 
     await createSession(userId);
-    return NextResponse.redirect(`${origin}/dashboard`);
+    return NextResponse.redirect(`${origin}${safeNext(savedNext)}`);
   } catch {
     return NextResponse.redirect(`${origin}/login?error=google_failed`);
   }

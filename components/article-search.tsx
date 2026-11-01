@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Loader2,
   Quote,
+  RefreshCw,
   Search,
   Sparkles,
 } from "lucide-react";
@@ -136,11 +137,15 @@ export function ArticleSearch({
   initialQuery,
   initialArticles,
   initialHitCount,
+  initialSource,
+  initialUnavailable,
   signedIn,
 }: {
   initialQuery: string;
   initialArticles: Article[];
   initialHitCount: number;
+  initialSource: "europepmc" | "pubmed";
+  initialUnavailable: boolean;
   signedIn: boolean;
 }) {
   const { t } = useI18n();
@@ -150,6 +155,8 @@ export function ArticleSearch({
   const [query, setQuery] = useState(initialQuery);
   const [articles, setArticles] = useState<Article[]>(initialArticles);
   const [hitCount, setHitCount] = useState(initialHitCount);
+  const [source, setSource] = useState<"europepmc" | "pubmed">(initialSource);
+  const [unavailable, setUnavailable] = useState(initialUnavailable);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const lastRequest = useRef(0);
@@ -163,6 +170,7 @@ export function ArticleSearch({
       lastRequest.current = id;
       setLoading(true);
       setError(null);
+      setUnavailable(false);
 
       try {
         const res = await fetch(`/api/articles?q=${encodeURIComponent(q)}`, {
@@ -171,21 +179,29 @@ export function ArticleSearch({
         const data = (await res.json().catch(() => ({}))) as {
           articles?: Article[];
           hitCount?: number;
+          source?: "europepmc" | "pubmed";
+          unavailable?: boolean;
           error?: string;
         };
         if (lastRequest.current !== id) return;
 
         if (!res.ok) {
-          setError(data.error || t("articles.noResults"));
+          setError(data.error || t("articles.unavailable"));
           return;
         }
 
         setArticles(Array.isArray(data.articles) ? data.articles : []);
         setHitCount(Number(data.hitCount ?? 0));
+        setSource(data.source === "pubmed" ? "pubmed" : "europepmc");
+        setUnavailable(Boolean(data.unavailable));
+        setError(null);
         setQuery(q);
         router.replace(`/articles?q=${encodeURIComponent(q)}`, { scroll: false });
       } catch {
-        if (lastRequest.current === id) setError(t("articles.noResults"));
+        if (lastRequest.current === id) {
+          setUnavailable(true);
+          setError(t("articles.unavailable"));
+        }
       } finally {
         if (lastRequest.current === id) setLoading(false);
       }
@@ -250,8 +266,12 @@ export function ArticleSearch({
         </div>
         <p className="text-[11.5px] text-muted-foreground">
           {hitCount > 0
-            ? `${hitCount.toLocaleString("en-IN")} ${t("articles.results")} · Europe PMC`
-            : "Europe PMC"}
+            ? `${hitCount.toLocaleString("en-IN")} ${t("articles.results")} · ${
+                source === "pubmed" ? t("articles.sourcePubmed") : "Europe PMC"
+              }`
+            : source === "pubmed"
+              ? t("articles.sourcePubmed")
+              : "Europe PMC"}
         </p>
       </div>
 
@@ -281,6 +301,23 @@ export function ArticleSearch({
             <ArticleRow key={`${article.source}-${article.id}`} article={article} signedIn={signedIn} />
           ))}
         </ul>
+      ) : unavailable ? (
+        <div className="mt-5 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-12 text-center">
+          <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
+            <RefreshCw className="h-5 w-5" strokeWidth={1.6} />
+          </span>
+          <p className="mt-4 text-[14px] font-medium text-foreground">{t("articles.unavailable")}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="mt-4 gap-1.5"
+            onClick={() => void run(query || value)}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t("articles.retry")}
+          </Button>
+        </div>
       ) : (
         <div className="mt-5 rounded-2xl border border-dashed border-border bg-card/50 px-6 py-12 text-center">
           <span className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-muted text-muted-foreground">

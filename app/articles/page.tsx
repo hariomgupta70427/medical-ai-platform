@@ -28,7 +28,10 @@ export default async function ArticlesPage({
       ? searchParams.q.trim().slice(0, 200)
       : DEFAULT_QUERY;
 
-  const { articles, hitCount } = await searchArticles(query, { pageSize: 15, openAccessOnly: true });
+  const { articles, hitCount, source, unavailable } = await searchArticles(query, {
+    pageSize: 15,
+    openAccessOnly: true,
+  });
 
   return (
     <div>
@@ -70,6 +73,8 @@ export default async function ArticlesPage({
               initialQuery={query}
               initialArticles={articles}
               initialHitCount={hitCount}
+              initialSource={source}
+              initialUnavailable={unavailable ?? false}
               signedIn={Boolean(user)}
             />
           </div>

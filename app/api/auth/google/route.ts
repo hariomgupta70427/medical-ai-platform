@@ -1,34 +1,37 @@
 import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
+import { appOrigin } from "@/lib/app-origin";
 
 export const runtime = "nodejs";
 
-function appOrigin(req: Request): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
-}
-
 export async function GET(req: Request) {
+  const origin = appOrigin(req);
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   if (!clientId || !clientSecret) {
-    return NextResponse.redirect(`${appOrigin(req)}/login?error=google_unavailable`);
+    return NextResponse.redirect(`${origin}/login?error=google_unavailable`);
   }
 
   const state = randomBytes(24).toString("hex");
-  cookies().set({
-    name: "mediai_oauth_state",
-    value: state,
+  const cookieBase = {
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
     maxAge: 10 * 60,
-  });
+  };
+  cookies().set({ name: "mediai_oauth_state", value: state, ...cookieBase });
+
+  // Remember where the user wanted to land after the round trip.
+  const next = new URL(req.url).searchParams.get("next");
+  if (next && next.startsWith("/") && !next.startsWith("//")) {
+    cookies().set({ name: "mediai_oauth_next", value: next.slice(0, 200), ...cookieBase });
+  }
 
   const params = new URLSearchParams({
     client_id: clientId,
-    redirect_uri: `${appOrigin(req)}/api/auth/google/callback`,
+    redirect_uri: `${origin}/api/auth/google/callback`,
     response_type: "code",
     scope: "openid email profile",
     state,

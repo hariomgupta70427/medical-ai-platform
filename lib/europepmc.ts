@@ -4,6 +4,8 @@
  * never re-host paywalled full text.
  */
 
+import { getPubmedArticle, searchPubmed } from "./pubmed";
+
 const BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest/search";
 
 export type Article = {
@@ -82,12 +84,24 @@ function toArticle(r: EpmcResult): Article {
   };
 }
 
+export type SearchResult = {
+  articles: Article[];
+  hitCount: number;
+  /** Which index actually answered, so the UI can label it honestly. */
+  source: "europepmc" | "pubmed";
+  /** True when every index failed — distinct from a genuine "zero hits". */
+  unavailable?: boolean;
+};
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 export async function searchArticles(
   query: string,
   options: { pageSize?: number; openAccessOnly?: boolean } = {}
-): Promise<{ articles: Article[]; hitCount: number }> {
-  const q = query.trim().slice(0, 240);
-  if (!q) return { articles: [], hitCount: 0 };
+): Promise<SearchResult> {
+  // Quotes/backslashes would break Europe PMC's query syntax; strip them.
+  const q = query.trim().slice(0, 240).replace(/["\\]/g, " ").replace(/\s+/g, " ").trim();
+  if (!q) return { articles: [], hitCount: 0, source: "europepmc" };
 
   const pageSize = Math.min(Math.max(options.pageSize ?? 18, 1), 30);
   const openAccess = options.openAccessOnly !== false ? " AND OPEN_ACCESS:Y" : "";
@@ -95,26 +109,38 @@ export async function searchArticles(
     `${BASE}?query=${encodeURIComponent(`(${q})${openAccess}`)}` +
     `&format=json&pageSize=${pageSize}&resultType=core&sort=CITED%20desc`;
 
-  try {
-    const res = await fetch(url, {
-      headers: { Accept: "application/json" },
-      next: { revalidate: 3_600 },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return { articles: [], hitCount: 0 };
-    const data = (await res.json()) as {
-      hitCount?: number;
-      resultList?: { result?: EpmcResult[] };
-    };
-    const articles = (data.resultList?.result ?? []).map(toArticle).filter((a) => a.id);
-    return { articles, hitCount: Number(data.hitCount ?? articles.length) };
-  } catch {
-    return { articles: [], hitCount: 0 };
+  // Europe PMC occasionally answers 503 "search unavailable"; one quick
+  // retry rides out the transient case before we fall back to PubMed.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { Accept: "application/json" },
+        next: { revalidate: 3_600 },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          hitCount?: number;
+          resultList?: { result?: EpmcResult[] };
+        };
+        const articles = (data.resultList?.result ?? []).map(toArticle).filter((a) => a.id);
+        return { articles, hitCount: Number(data.hitCount ?? articles.length), source: "europepmc" };
+      }
+      // 4xx (bad query, rate limit) won't fix itself on retry — fall through.
+      if (res.status < 500 && res.status !== 429) break;
+      await sleep(600 * (attempt + 1));
+    } catch {
+      await sleep(600 * (attempt + 1));
+    }
   }
+
+  const fallback = await searchPubmed(q, pageSize).catch(() => null);
+  if (fallback) return { ...fallback, source: "pubmed" };
+  return { articles: [], hitCount: 0, source: "europepmc", unavailable: true };
 }
 
 export async function getArticle(id: string): Promise<Article | null> {
-  const clean = id.trim().slice(0, 80).replace(/"/g, "");
+  const clean = id.trim().slice(0, 80).replace(/["\\]/g, "");
   if (!clean) return null;
 
   const queries = [`EXT_ID:${clean}`, `PMCID:${clean}`, `DOI:"${clean}"`];
@@ -132,10 +158,15 @@ export async function getArticle(id: string): Promise<Article | null> {
       const data = (await res.json()) as { resultList?: { result?: EpmcResult[] } };
       const result = data.resultList?.result?.[0];
       if (result) return toArticle(result);
+      // 200 with zero hits on this field — try the next identifier form.
     } catch {
       continue;
     }
   }
+  // Not found in Europe PMC (or it is down): a PubMed PMID/DOI may still
+  // resolve via the fallback index.
+  const fallback = await getPubmedArticle(clean).catch(() => null);
+  if (fallback) return fallback;
   return null;
 }
 

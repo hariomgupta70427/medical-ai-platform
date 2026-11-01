@@ -26,8 +26,11 @@ export default async function LoginPage({
   const googleEnabled = Boolean(
     process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
   );
-  const initialError =
-    searchParams.error === "google_unavailable" ? t("auth.googleUnavailable") : null;
+  const initialError = searchParams.error?.startsWith("google_")
+    ? searchParams.error === "google_unavailable"
+      ? t("auth.googleUnavailable")
+      : t("auth.googleFailed")
+    : null;
 
   return (
     <AuthShell>
