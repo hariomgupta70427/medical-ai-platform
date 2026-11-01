@@ -4,103 +4,240 @@
 
 @layer base {
   :root {
-    /* Warm paper ground, ink foreground — not pure white glare (§2.3) */
-    --background: 40 40% 97%;
-    --foreground: 200 18% 16%;
+    /* Warm paper ground, deep forest ink, one clinical teal accent. */
+    --background: 40 34% 97%;
+    --foreground: 168 25% 10%;
 
-    --card: 40 30% 99%;
-    --card-foreground: 200 18% 16%;
+    --card: 40 44% 99%;
+    --card-foreground: 168 25% 10%;
 
-    --primary: 174 62% 28%;
-    --primary-foreground: 40 40% 98%;
+    --primary: 172 68% 23%;
+    --primary-foreground: 40 44% 98%;
 
-    --secondary: 174 20% 90%;
-    --secondary-foreground: 200 18% 16%;
+    --secondary: 170 22% 91%;
+    --secondary-foreground: 168 25% 13%;
 
     --muted: 40 18% 92%;
-    --muted-foreground: 200 8% 40%;
+    --muted-foreground: 170 8% 38%;
 
-    --accent: 174 34% 90%;
-    --accent-foreground: 200 18% 16%;
+    --accent: 170 42% 92%;
+    --accent-foreground: 172 55% 19%;
 
-    --destructive: 0 70% 45%;
-    --destructive-foreground: 40 40% 98%;
+    --destructive: 4 72% 45%;
+    --destructive-foreground: 40 44% 98%;
 
-    --border: 40 16% 86%;
-    --input: 40 16% 84%;
-    --ring: 174 62% 28%;
+    --border: 40 14% 84%;
+    --input: 40 14% 81%;
+    --ring: 172 68% 23%;
 
-    --radius: 0.75rem;
+    --radius: 1rem;
 
-    /* Data-urgency scale — colour on data, not decoration (§2.3) */
-    --data-self: 160 60% 32%;
-    --data-doctor: 38 92% 42%;
-    --data-urgent: 22 85% 50%;
-    --data-emergency: 0 76% 45%;
+    /* Data urgency — colour is spent on data, never decoration. */
+    --data-self: 160 55% 29%;
+    --data-doctor: 38 92% 36%;
+    --data-urgent: 22 88% 47%;
+    --data-emergency: 0 72% 44%;
 
-    --shadow-soft: 0 1px 2px 0 rgb(20 40 40 / 0.04), 0 4px 16px -4px rgb(20 40 40 / 0.08);
-    --shadow-card: 0 1px 2px 0 rgb(20 40 40 / 0.05), 0 12px 32px -8px rgb(20 40 40 / 0.14);
+    --shadow-soft: 0 1px 2px 0 rgb(16 42 38 / 0.04), 0 8px 24px -12px rgb(16 42 38 / 0.12);
+    --shadow-card: 0 1px 2px 0 rgb(16 42 38 / 0.05), 0 24px 60px -28px rgb(16 42 38 / 0.28);
+    --shadow-lift: 0 2px 4px 0 rgb(16 42 38 / 0.04), 0 32px 80px -32px rgb(16 42 38 / 0.32);
+    --grid-line: 168 18% 10% / 0.055;
+    --grain-opacity: 0.028;
   }
 
   .dark {
-    --background: 200 18% 12%;
-    --foreground: 40 30% 92%;
+    --background: 168 26% 7%;
+    --foreground: 40 24% 92%;
 
-    --card: 200 16% 15%;
-    --card-foreground: 40 30% 92%;
+    --card: 168 22% 10%;
+    --card-foreground: 40 24% 92%;
 
-    --primary: 174 50% 48%;
-    --primary-foreground: 200 18% 10%;
+    --primary: 170 62% 53%;
+    --primary-foreground: 168 30% 7%;
 
-    --secondary: 200 14% 20%;
-    --secondary-foreground: 40 30% 92%;
+    --secondary: 168 16% 15%;
+    --secondary-foreground: 40 24% 92%;
 
-    --muted: 200 12% 20%;
-    --muted-foreground: 40 8% 70%;
+    --muted: 168 14% 14%;
+    --muted-foreground: 40 10% 66%;
 
-    --accent: 174 26% 22%;
-    --accent-foreground: 40 30% 92%;
+    --accent: 170 28% 17%;
+    --accent-foreground: 170 62% 70%;
 
-    --destructive: 0 62% 55%;
-    --destructive-foreground: 40 40% 98%;
+    --destructive: 4 66% 56%;
+    --destructive-foreground: 40 24% 96%;
 
-    --border: 200 12% 26%;
-    --input: 200 12% 28%;
-    --ring: 174 50% 48%;
+    --border: 168 14% 19%;
+    --input: 168 14% 22%;
+    --ring: 170 62% 53%;
 
-    --data-self: 160 50% 45%;
-    --data-doctor: 38 88% 50%;
-    --data-urgent: 22 88% 55%;
-    --data-emergency: 0 68% 55%;
+    --data-self: 160 50% 48%;
+    --data-doctor: 38 88% 55%;
+    --data-urgent: 22 90% 58%;
+    --data-emergency: 0 68% 58%;
 
-    --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 4px 16px -4px rgb(0 0 0 / 0.4);
-    --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 12px 32px -8px rgb(0 0 0 / 0.5);
+    --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+    --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 24px 60px -28px rgb(0 0 0 / 0.7);
+    --shadow-lift: 0 2px 4px 0 rgb(0 0 0 / 0.4), 0 32px 80px -32px rgb(0 0 0 / 0.8);
+    --grid-line: 40 20% 90% / 0.06;
+    --grain-opacity: 0.05;
   }
-}
 
-@layer base {
   * {
     @apply border-border;
   }
+
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.001ms !important;
+    }
   }
+
   body {
     @apply bg-background text-foreground antialiased;
     text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01";
+    font-variant-ligatures: contextual;
   }
+
+  /* Paper grain: one quiet texture across the whole product. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: var(--grain-opacity);
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
   ::selection {
     background-color: hsl(var(--primary) / 0.16);
+    color: hsl(var(--foreground));
   }
-  /* Focus visibility for keyboard users */
+
   :focus-visible {
     outline: 2px solid hsl(var(--ring));
     outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Thin, warm scrollbar on desktop. */
+  @media (pointer: fine) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: hsl(var(--border)) transparent;
+    }
+    *::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    *::-webkit-scrollbar-thumb {
+      background: hsl(var(--border));
+      border: 3px solid transparent;
+      background-clip: padding-box;
+      border-radius: 999px;
+    }
+  }
+}
+
+@layer components {
+  .container {
+    @apply mx-auto w-full max-w-[1240px] px-5 sm:px-8;
+  }
+
+  .eyebrow {
+    @apply text-[11px] font-medium uppercase tracking-[0.18em] text-muted-foreground;
+  }
+
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+  }
+
+  .serif {
+    font-family: var(--font-serif);
+  }
+
+  .hairline {
+    @apply border-border/80;
+  }
+
+  .surface {
+    @apply rounded-2xl border border-border bg-card shadow-soft;
+  }
+
+  .surface-lift {
+    @apply rounded-2xl border border-border bg-card shadow-card;
+  }
+
+  .link-underline {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    background-size: 0% 1px;
+    transition: background-size 220ms ease;
+  }
+  .link-underline:hover {
+    background-size: 100% 1px;
+  }
+
+  .prose-medical {
+    @apply text-[15px] leading-7 text-foreground/90;
+  }
+  .prose-medical p {
+    @apply my-3;
+  }
+  .prose-medical h2 {
+    @apply mb-2 mt-6 text-lg font-semibold tracking-tight text-foreground;
+  }
+  .prose-medical h3 {
+    @apply mb-1.5 mt-5 text-base font-semibold text-foreground;
+  }
+  .prose-medical ul {
+    @apply my-3 list-disc space-y-1.5 pl-5;
+  }
+  .prose-medical ol {
+    @apply my-3 list-decimal space-y-1.5 pl-5;
+  }
+  .prose-medical strong {
+    @apply font-semibold text-foreground;
+  }
+  .prose-medical a {
+    @apply text-primary underline decoration-primary/30 underline-offset-2 hover:decoration-primary;
+  }
+  .prose-medical code {
+    @apply rounded bg-muted px-1.5 py-0.5 font-mono text-[0.85em] text-foreground;
+  }
+  .prose-medical blockquote {
+    @apply my-4 border-l-2 border-primary/40 pl-4 text-muted-foreground;
+  }
+  .prose-medical hr {
+    @apply my-6 border-border;
   }
 }
 
@@ -111,10 +248,96 @@
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
+  .shadow-lift {
+    box-shadow: var(--shadow-lift);
+  }
   .text-balance {
     text-wrap: balance;
   }
   .text-pretty {
     text-wrap: pretty;
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(to right, hsl(var(--grid-line)) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--grid-line)) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .bg-radial-teal {
+    background-image: radial-gradient(60% 60% at 70% 30%, hsl(var(--primary) / 0.14) 0%, transparent 70%);
+  }
+  .mask-fade-b {
+    mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .animate-shimmer {
+    background: linear-gradient(
+      90deg,
+      hsl(var(--muted)) 0%,
+      hsl(var(--muted-foreground) / 0.12) 50%,
+      hsl(var(--muted)) 100%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  .animate-float {
+    animation: float 7s ease-in-out infinite;
+  }
+  .animate-pulse-soft {
+    animation: pulse-soft 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.04);
+  }
+}
+
+@media print {
+  body::before,
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .print-card {
+    border: 1px solid #ddd !important;
+    box-shadow: none !important;
+    break-inside: avoid;
   }
 }

@@ -1,0 +1,81 @@
+import { randomUUID } from "node:crypto";
+import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { createSession } from "@/lib/auth";
+import { execute, nowIso, query } from "@/lib/db";
+
+export const runtime = "nodejs";
+
+function appOrigin(req: Request): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || new URL(req.url).origin).replace(/\/$/, "");
+}
+
+type GoogleUser = { sub: string; email?: string; name?: string; email_verified?: boolean };
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  const savedState = cookies().get("mediai_oauth_state")?.value;
+  const origin = appOrigin(req);
+
+  cookies().set({ name: "mediai_oauth_state", value: "", path: "/", maxAge: 0 });
+
+  if (!code || !state || !savedState || state !== savedState) {
+    return NextResponse.redirect(`${origin}/login?error=google_state`);
+  }
+
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    return NextResponse.redirect(`${origin}/login?error=google_unavailable`);
+  }
+
+  try {
+    const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        code,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: `${origin}/api/auth/google/callback`,
+        grant_type: "authorization_code",
+      }),
+    });
+    if (!tokenRes.ok) return NextResponse.redirect(`${origin}/login?error=google_exchange`);
+    const tokens = (await tokenRes.json()) as { access_token?: string };
+    if (!tokens.access_token) return NextResponse.redirect(`${origin}/login?error=google_exchange`);
+
+    const infoRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: `Bearer ${tokens.access_token}` },
+    });
+    if (!infoRes.ok) return NextResponse.redirect(`${origin}/login?error=google_userinfo`);
+    const info = (await infoRes.json()) as GoogleUser;
+
+    if (!info.email || info.email_verified === false) {
+      return NextResponse.redirect(`${origin}/login?error=google_email`);
+    }
+
+    const email = info.email.toLowerCase();
+    const rows = await query<{ id: string }>("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
+    let userId = rows[0]?.id;
+
+    if (!userId) {
+      userId = randomUUID();
+      const now = nowIso();
+      await execute(
+        `INSERT INTO users (id, email, name, password_hash, locale, created_at, last_seen_at)
+         VALUES (?, ?, ?, NULL, 'en', ?, ?)`,
+        [userId, email, info.name?.slice(0, 80) || email.split("@")[0], now, now]
+      );
+    } else {
+      await execute("UPDATE users SET last_seen_at = ? WHERE id = ?", [nowIso(), userId]);
+    }
+
+    await createSession(userId);
+    return NextResponse.redirect(`${origin}/dashboard`);
+  } catch {
+    return NextResponse.redirect(`${origin}/login?error=google_failed`);
+  }
+}

@@ -1,81 +1,193 @@
 "use client";
 
-import { useRef, useEffect, useState, Suspense, lazy } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
-import { CAFFEINE_ATOMS, CAFFEINE_BONDS, ATOM_META } from "@/lib/caffeine";
+import type { MoleculeAtom, MoleculeBond } from "@/lib/pubchem";
+import { ATOM_META } from "@/lib/caffeine";
 
-// Lazy-load the heavy 3D canvas only in the browser, never during SSR.
-// 0 MB of model weight on initial load; the canvas mounts on client only.
-const CaffeineScene = lazy(() =>
-  import("@/components/molecule-viewer/caffeine-scene").then((m) => ({
-    default: m.CaffeineScene,
+const MoleculeScene = lazy(() =>
+  import("@/components/molecule-viewer/molecule-scene").then((m) => ({
+    default: m.MoleculeScene,
   }))
 );
 
-function isWebGLAvailable() {
+function metaFor(element: string) {
+  return (
+    ATOM_META[element] ?? {
+      color: "#8a8f98",
+      radius: 0.34,
+    }
+  );
+}
+
+function webglAvailable(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    const c = document.createElement("canvas");
-    return !!(window.WebGLRenderingContext && (c.getContext("webgl") || c.getContext("experimental-webgl")));
+    const canvas = document.createElement("canvas");
+    return Boolean(
+      window.WebGLRenderingContext &&
+        (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
+    );
   } catch {
     return false;
   }
 }
 
-function prefersReducedMotion() {
+function reducedMotion(): boolean {
   if (typeof window === "undefined") return false;
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-// Static 2D SVG fallback — the molecule rendered from the same real data,
-// used when WebGL is unavailable or the user prefers reduced motion.
-export function MoleculeFallback({ className }: { className?: string }) {
-  const bonds: string[] = [];
-  for (const [a, b] of CAFFEINE_BONDS) {
-    const [x1, y1] = [CAFFEINE_ATOMS[a][0] * 22, -CAFFEINE_ATOMS[a][1] * 22];
-    const [x2, y2] = [CAFFEINE_ATOMS[b][0] * 22, -CAFFEINE_ATOMS[b][1] * 22];
-    bonds.push(`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="currentColor" stroke-width="1.5"/>`);
+/** Honest 2D fallback: projected from the same real coordinates. */
+export function MoleculeFallback({
+  atoms,
+  bonds,
+  image2d,
+  label,
+  className,
+}: {
+  atoms?: MoleculeAtom[] | null;
+  bonds?: MoleculeBond[] | null;
+  image2d?: string | null;
+  label?: string;
+  className?: string;
+}) {
+  const geometry = useMemo(() => {
+    if (!atoms?.length) return null;
+
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const [x, y] of atoms) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y);
+      maxY = Math.max(maxY, y);
+    }
+    const pad = Math.max(1.4, Math.max(maxX - minX, maxY - minY) * 0.14);
+    const x = minX - pad;
+    const y = -(maxY + pad);
+    const width = Math.max(1, maxX - minX) + pad * 2;
+    const height = Math.max(1, maxY - minY) + pad * 2;
+
+    return { x, y, width, height };
+  }, [atoms]);
+
+  if (atoms?.length && geometry) {
+    return (
+      <svg
+        viewBox={`${geometry.x} ${geometry.y} ${geometry.width} ${geometry.height}`}
+        className={cn("h-full w-full", className)}
+        role="img"
+        aria-label={label ? `${label} — 2D structure` : "Molecular structure"}
+      >
+        {(bonds ?? []).map(([a, b], i) => {
+          const atomA = atoms[a];
+          const atomB = atoms[b];
+          if (!atomA || !atomB) return null;
+          return (
+            <line
+              key={i}
+              x1={atomA[0]}
+              y1={-atomA[1]}
+              x2={atomB[0]}
+              y2={-atomB[1]}
+              stroke="currentColor"
+              strokeOpacity={0.45}
+              strokeWidth={0.09}
+              strokeLinecap="round"
+            />
+          );
+        })}
+        {atoms.map(([x, y, , element], i) => {
+          const meta = metaFor(element);
+          return (
+            <circle
+              key={i}
+              cx={x}
+              cy={-y}
+              r={meta.radius * 0.78}
+              fill={meta.color}
+              stroke="rgba(0,0,0,0.12)"
+              strokeWidth={0.03}
+            />
+          );
+        })}
+      </svg>
+    );
   }
-  const atoms = CAFFEINE_ATOMS.map(([x, y, , el], i) => {
-    const meta = ATOM_META[el];
-    const cx = (x * 22).toFixed(1);
-    const cy = (-y * 22).toFixed(1);
-    return `<circle cx="${cx}" cy="${cy}" r="${(meta.radius * 42).toFixed(1)}" fill="${meta.color}"/>`;
-  }).join("");
+
+  if (image2d) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={image2d}
+        alt={label ? `${label} — 2D structure from PubChem` : "2D structure from PubChem"}
+        className={cn("h-full w-full object-contain", className)}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+
   return (
-    <svg
-      viewBox="-70 -70 140 140"
-      className={cn("h-full w-full", className)}
-      role="img"
-      aria-label="Caffeine molecule, C8H10N4O2 — ball-and-stick model"
+    <div
+      className={cn(
+        "flex h-full w-full items-center justify-center px-6 text-center text-sm text-muted-foreground",
+        className
+      )}
     >
-      <g dangerouslySetInnerHTML={{ __html: bonds + atoms }} />
-    </svg>
+      No structure record is available for this compound.
+    </div>
   );
 }
 
-export function MoleculeViewer({ className }: { className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
+export function MoleculeViewer({
+  atoms,
+  bonds,
+  image2d,
+  label,
+  className,
+  interactive = true,
+  autoRotate = true,
+}: {
+  atoms?: MoleculeAtom[] | null;
+  bonds?: MoleculeBond[] | null;
+  image2d?: string | null;
+  label?: string;
+  className?: string;
+  interactive?: boolean;
+  autoRotate?: boolean;
+}) {
   const [can3D, setCan3D] = useState(false);
 
   useEffect(() => {
-    setCan3D(isWebGLAvailable() && !prefersReducedMotion());
-  }, []);
+    setCan3D(Boolean(atoms?.length) && webglAvailable() && !reducedMotion());
+  }, [atoms]);
 
   return (
-    <div ref={ref} className={cn("relative overflow-hidden", className)}>
-      {can3D ? (
+    <div className={cn("relative overflow-hidden", className)}>
+      {can3D && atoms?.length ? (
         <Suspense
           fallback={
-            <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-              Building molecule…
-            </div>
+            <MoleculeFallback atoms={atoms} bonds={bonds} image2d={image2d} label={label} />
           }
         >
-          <CaffeineScene />
+          <MoleculeScene
+            atoms={atoms}
+            bonds={bonds ?? []}
+            interactive={interactive}
+            autoRotate={autoRotate}
+          />
+          {label ? (
+            <span className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[11px] tracking-wide text-muted-foreground/80">
+              {label} · drag to rotate
+            </span>
+          ) : null}
         </Suspense>
       ) : (
-        <MoleculeFallback className="opacity-90" />
+        <MoleculeFallback atoms={atoms} bonds={bonds} image2d={image2d} label={label} />
       )}
     </div>
   );

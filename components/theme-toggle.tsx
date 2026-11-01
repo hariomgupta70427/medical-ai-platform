@@ -1,9 +1,9 @@
 "use client";
 
-// Dark-mode toggle: cycles light -> dark -> system. Persists in localStorage,
-// defaults to the OS preference. Applied by toggling `.dark` on <html>.
 import { useEffect, useState } from "react";
-import { Sun, Moon, Monitor } from "lucide-react";
+import { Sun, Moon, Monitor, Check } from "lucide-react";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { useI18n } from "@/components/locale-provider";
 
 type Theme = "light" | "dark" | "system";
 
@@ -17,11 +17,19 @@ function getInitial(): Theme {
 function apply(theme: Theme) {
   const root = document.documentElement;
   const dark =
-    theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    theme === "dark" ||
+    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   root.classList.toggle("dark", dark);
 }
 
+const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+];
+
 export function ThemeToggle() {
+  const { t } = useI18n();
   const [theme, setTheme] = useState<Theme>("system");
   const [mounted, setMounted] = useState(false);
 
@@ -36,7 +44,6 @@ export function ThemeToggle() {
     window.localStorage.setItem("mediai-theme", theme);
   }, [theme, mounted]);
 
-  // Listen for OS changes while in "system".
   useEffect(() => {
     if (!mounted || theme !== "system") return;
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
@@ -46,26 +53,42 @@ export function ThemeToggle() {
   }, [mounted, theme]);
 
   if (!mounted) {
-    return <div className="inline-flex h-9 w-9 items-center justify-center" aria-hidden />;
+    return <div className="h-9 w-9" aria-hidden />;
   }
 
-  const next: Theme = theme === "light" ? "dark" : theme === "dark" ? "system" : "light";
+  const Icon = theme === "dark" ? Moon : theme === "system" ? Monitor : Sun;
 
   return (
-    <button
-      type="button"
-      onClick={() => setTheme(next)}
-      aria-label={`Appearance: ${theme}. Switch to ${next}.`}
-      title={`Theme: ${theme}`}
-      className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {theme === "dark" ? (
-        <Moon className="h-[18px] w-[18px]" strokeWidth={1.75} />
-      ) : theme === "system" ? (
-        <Monitor className="h-[18px] w-[18px]" strokeWidth={1.75} />
-      ) : (
-        <Sun className="h-[18px] w-[18px]" strokeWidth={1.75} />
-      )}
-    </button>
+    <DropdownMenu.Root>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          aria-label={t("common.theme")}
+          title={t("common.theme")}
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Icon className="h-[17px] w-[17px]" strokeWidth={1.75} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={8}
+          className="z-[70] min-w-[150px] rounded-xl border border-border bg-card p-1.5 text-card-foreground shadow-card data-[state=open]:animate-scale-in"
+        >
+          {OPTIONS.map((o) => (
+            <DropdownMenu.Item
+              key={o.value}
+              onSelect={() => setTheme(o.value)}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-muted"
+            >
+              <o.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+              <span className="flex-1">{o.label}</span>
+              {theme === o.value && <Check className="h-3.5 w-3.5 text-primary" />}
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
