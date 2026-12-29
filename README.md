@@ -1,45 +1,48 @@
-# Medi-AI 2.0
+# MediAI
 
-A medical-information web app: look up medicines, view molecules in 3D, search research articles, and ask questions in a chat. It is a from-scratch rebuild of the older [MediAI](https://medical-ai-platform.vercel.app).
+A general health-information platform: look up a medicine's real structure and label data, talk to it by text or voice, check symptoms against deterministic red-flag rules, and read health news — in English, Hindi, or Hinglish.
 
-**It gives information, not a diagnosis, and does not replace a doctor.**
+**Live:** [medical-ai-platform.vercel.app](https://medical-ai-platform.vercel.app)
 
-## Status
+MediAI gives general information, not a diagnosis, and never replaces a doctor or pharmacist.
 
-- **Stage:** in progress. Core features are in; safety rules, medicine checks and translations have automated tests (`pnpm test`).
-- **Live link:** not deployed yet. The older version is still live at the link above.
+## What it does
 
-## Features in the code
-
-- Drug lookup with 2D and 3D molecule views (PubChem)
-- Article library (Europe PMC, PubMed)
-- **Medicine safety check** (no AI, runs in the browser): the same salt taken twice (for example Dolo 650 with Combiflam) and a short list of label-documented high-risk pairs
-- Common Indian brand names resolved to their salts
-- Side-by-side molecule comparison and similar-structure compounds
-- Drug label interaction sections
-- Chat that falls back across several AI providers
-- Symptom triage with rule-based red-flag checks in English, Hindi and Hinglish (chest pain, breathing, stroke, self-harm, snake bite, infant fever and more), with 112 and Tele-MANAS 14416
-- Voice input and output
-- Accounts, saved articles, medicine cabinet and reminders
-- English, Hindi and Hinglish
+- **Drug lookup** — real PubChem structures (2D and an interactive 3D model), US FDA label sections and recalls, Indian brand-name resolution (Dolo, Combiflam, Pan D, and more)
+- **Structural analogs & drug-likeness** — PubChem similarity search with Lipinski/Veber checks, built entirely from PubChem's own computed properties
+- **Ask MediAI** — a cited chat assistant with a multi-provider fallback cascade, grounded in PubChem, openFDA and Europe PMC
+- **Voice calls** — a free, real-time spoken conversation: speech-to-text, the same assistant, and text-to-speech read back, with a device-voice fallback so it always works
+- **Symptom check** — deterministic red-flag detection (chest pain, breathing difficulty, stroke signs, self-harm, overdose, and more) in English, Hindi and Hinglish, with emergency and Tele-MANAS (14416) guidance that a model can never soften
+- **Medicine safety check** — duplicate-ingredient and known-risk-combination warnings for a cabinet of medicines, with Indian brand names resolved to their salts
+- **Health news** — headlines read live from public feeds (WHO, FDA, CDC, NIH, The Lancet, ScienceDaily, The Hindu), each credited and linked to its publisher
+- **Accounts** — saved articles, a medicine cabinet, dose reminders, and full chat history (rename, delete, export)
 
 ## Stack
 
-Next.js 14, React 18, TypeScript, Tailwind CSS, Three.js, Better Auth, Turso (libSQL). AI providers: Groq, NVIDIA, Gemini, OpenRouter, and Sarvam for voice.
+Next.js 14 (App Router), React 18, TypeScript (strict), Tailwind CSS, Three.js / React Three Fiber, Turso (libSQL).
 
-## How to run
+LLM cascade: Groq, Gemini, NVIDIA Build, OpenRouter. Voice: Groq Whisper (speech-to-text) and Sarvam / Gemini / Groq (text-to-speech). Data: PubChem, openFDA, Europe PMC. Auth: a custom scrypt-based session, with optional Google sign-in.
+
+## Running locally
 
 ```bash
 pnpm install
-cp .env.example .env    # then fill in your own keys
+cp .env.example .env    # fill in your own keys — see the file for where to get each one
 pnpm dev
 ```
 
-Open http://localhost:3000. Other checks: `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`. The full specification is in `PRD.md`.
+Open `http://localhost:3000`.
 
-## Safety limits, stated plainly
+```bash
+pnpm test        # safety rules, medicine resolution, i18n parity, voice text shaping, news parsing
+pnpm typecheck
+pnpm lint
+pnpm build
+```
 
-- The medicine check is a short safety net, not an interaction database. No finding does **not** mean a combination is safe.
-- The brand list is hand-maintained; formulations change, so users are told to check the pack.
-- Red-flag detection is pattern based. Add every newly missed phrase to `tests/safety.test.ts` before fixing it.
-- Hindi and Hinglish medical wording still needs review by a fluent human.
+## Safety, stated plainly
+
+- Red-flag detection is a deterministic rule engine, not a model guess, and it runs *before* any AI call — an emergency is never left waiting on a provider.
+- The medicine safety check is a short, hand-maintained safety net, not a complete interaction database. No finding does **not** mean a combination is safe; brand formulations change, so always check what's printed on the pack.
+- Every AI answer is grounded in the cited sources shown with it; if nothing was retrieved, the assistant says so rather than guessing.
+- Nothing here recommends a dose, diagnoses a condition, or replaces a doctor or pharmacist.

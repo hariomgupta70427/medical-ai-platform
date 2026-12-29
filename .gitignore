@@ -14,3 +14,14 @@ dist
 build/
 *.zip
 *.7z
+
+# AI coding-assistant configuration and internal planning docs — local to a
+# developer's machine, never part of the shipped product.
+.agents/
+.claude/
+.codex/
+.cursor/
+.gemini/
+.windsurf/
+skills-lock.json
+PRD.md
