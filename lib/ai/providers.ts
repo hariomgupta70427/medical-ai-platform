@@ -25,6 +25,17 @@ export type Leg = {
   timeoutMs: number;
   /** Conservative free-tier daily request ceiling. */
   dailyCap: number;
+  /**
+   * Some free third-party models spend part of `max_tokens` on a hidden
+   * reasoning channel before writing any visible content, and simply return
+   * an empty message once they run out — confirmed live against several
+   * NVIDIA Build and OpenRouter free models, which answered correctly at a
+   * few hundred tokens and came back empty at the ~300-token budget the
+   * voice call uses. This raises the floor for a leg known to do that,
+   * trading a slightly larger (and still brief, per the prompt) answer for
+   * one that is not silently swallowed.
+   */
+  minTokens?: number;
 };
 
 export type LegSuccess = {
@@ -106,29 +117,37 @@ export function buildLegs(): Leg[] {
   }
 
   if (env("NVIDIA_API_KEY")) {
-    legs.push({
-      id: "nvidia-minimax",
-      provider: "nvidia",
-      model: modelFrom("NVIDIA_MODEL_PRIMARY", "minimaxai/minimax-m3.1-flash"),
-      timeoutMs: 12_000,
-      dailyCap: 800,
-    });
+    // `minimaxai/minimax-m3.1-flash` (the previous primary leg) hung for a
+    // full 20s with no response in live testing on 2026-12-29 and was
+    // dropped rather than guessed at again; nemotron-3.5-lightning answered
+    // correctly in ~5s with enough token budget, so it is the one NVIDIA leg
+    // kept. NVIDIA Build is a no-SLA dev tier and the least predictable leg
+    // in this cascade — several other models on the account's own list
+    // timed out or hung during the same testing pass.
     legs.push({
       id: "nvidia-nemotron",
       provider: "nvidia",
-      model: modelFrom("NVIDIA_MODEL_SECONDARY", "nvidia/nemotron-3.5-lightning-30b-a3b"),
+      model: modelFrom("NVIDIA_MODEL_PRIMARY", "nvidia/nemotron-3.5-lightning-30b-a3b"),
       timeoutMs: 12_000,
       dailyCap: 800,
+      minTokens: 500,
     });
   }
 
   if (env("OPENROUTER_API_KEY")) {
+    // The previous model (dots-studio/dots-3-note-preview:free) was removed
+    // from OpenRouter entirely (confirmed live: 404, "no provider serves
+    // this model anymore"). OpenRouter's free catalog turns over often —
+    // several other free models returned a 429 from upstream congestion
+    // during the same testing pass, which is why this is the cascade's last
+    // resort rather than an earlier leg.
     legs.push({
       id: "openrouter-free",
       provider: "openrouter",
-      model: modelFrom("OPENROUTER_MODEL", "dots-studio/dots-3-note-preview:free"),
+      model: modelFrom("OPENROUTER_MODEL", "liquid/lfm-3-1.7b:free"),
       timeoutMs: 12_000,
       dailyCap: 45,
+      minTokens: 400,
     });
   }
 
@@ -241,8 +260,9 @@ async function callOpenAiCompatible(
       model: leg.model,
       messages,
       temperature: options.temperature ?? 0.35,
-      // NVIDIA reasoning variants spend part of this on reasoning_content.
-      max_tokens: options.maxTokens ?? 1_400,
+      // NVIDIA and OpenRouter reasoning variants spend part of this on a
+      // hidden reasoning channel before any visible content — see minTokens.
+      max_tokens: Math.max(options.maxTokens ?? 1_400, leg.minTokens ?? 0),
       stream: false,
     };
     if (options.json) body.response_format = { type: "json_object" };

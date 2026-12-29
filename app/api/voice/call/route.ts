@@ -10,6 +10,7 @@ import { ensureConversation, saveMessage } from "@/lib/conversations";
 import { splitForSpeech } from "@/lib/voice/tts";
 import { isLocale, translate, type Locale } from "@/lib/i18n";
 import type { EmergencyPayload, Source } from "@/lib/types";
+import { isWarmupPing, warmupResponse } from "@/lib/warmup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,6 +64,7 @@ export type CallPayload = {
  *    the rest are still being synthesised.
  */
 export async function POST(req: Request) {
+  if (isWarmupPing(req)) return warmupResponse();
   if (!isSameOrigin(req)) return apiError("Invalid origin", 403);
 
   const parsed = BodySchema.safeParse(await readJson<unknown>(req));

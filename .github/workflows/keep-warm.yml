@@ -1,0 +1,43 @@
+name: Keep the AI routes warm
+
+# Vercel's own Cron Jobs only fire once a day on the Hobby plan — nowhere near
+# often enough to stop a serverless function going cold between real visits,
+# which is what made the first request after a quiet spell take 7-12 seconds
+# instead of the ~1.5 seconds a warm one takes. This workflow pings the three
+# AI-facing routes every few minutes instead. It costs nothing: Actions
+# minutes are unrestricted on a public repository, and each ping is answered
+# before the route ever calls an AI provider, hits the database, or spends
+# any of the free-tier quota those calls are metered against — see
+# lib/warmup.ts for the guard that makes that true.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: keep-warm
+  cancel-in-progress: true
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping the AI routes
+        env:
+          WARMUP_SECRET: ${{ secrets.WARMUP_SECRET }}
+          BASE_URL: https://medical-ai-platform.vercel.app
+        run: |
+          set -u
+          ping() {
+            local path="$1" body="$2"
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 \
+              -X POST "$BASE_URL$path" \
+              -H "Content-Type: application/json" \
+              -H "x-warmup-secret: $WARMUP_SECRET" \
+              -d "$body") || code="curl-failed"
+            echo "$path -> $code"
+          }
+          ping "/api/chat" '{"message":"warmup"}'
+          ping "/api/voice/call" '{"transcript":"warmup"}'
+          ping "/api/voice/speak" '{"text":"warmup"}'

@@ -5,6 +5,7 @@ import { getSessionUser } from "@/lib/auth";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isLocale, type Locale } from "@/lib/i18n";
 import { synthesize } from "@/lib/voice/tts";
+import { isWarmupPing, warmupResponse } from "@/lib/warmup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,8 @@ const BodySchema = z.object({
  * Provider identity never reaches the client, by design.
  */
 export async function POST(req: Request) {
+  // Never let a keep-warm ping reach a real (metered, possibly paid) TTS call.
+  if (isWarmupPing(req)) return warmupResponse();
   if (!isSameOrigin(req)) return apiError("Invalid origin", 403);
 
   const user = await getSessionUser();

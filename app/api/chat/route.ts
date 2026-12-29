@@ -8,6 +8,7 @@ import { buildChatMessages, degradedChatText, PROMPT_VERSION } from "@/lib/ai/pr
 import { retrieveContext } from "@/lib/ai/retrieval";
 import { isLocale, translate, type Locale } from "@/lib/i18n";
 import type { ChatPayload, EmergencyPayload, Source } from "@/lib/types";
+import { isWarmupPing, warmupResponse } from "@/lib/warmup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +23,9 @@ function pickLocale(body: Body, userLocale?: string): Locale {
 }
 
 export async function POST(req: Request) {
+  // A keep-warm ping: real module loading, zero AI calls, zero persistence.
+  if (isWarmupPing(req)) return warmupResponse();
+
   if (!isSameOrigin(req)) return apiError("Invalid origin", 403);
 
   const body = await readJson<Body>(req);
