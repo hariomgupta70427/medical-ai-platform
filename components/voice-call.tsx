@@ -492,14 +492,19 @@ export function VoiceCall({
         } else if (
           !watchdogFiredRef.current &&
           !hasWords &&
-          lastVoiceAtRef.current === 0 &&
           listeningSinceRef.current &&
           now - listeningSinceRef.current > SILENCE_WATCHDOG_MS
         ) {
-          // Absolutely nothing has been heard — not a word, not a sound above
-          // the noise floor — since this turn started listening. That is not
-          // a thinking pause, it is a broken mic or speech-recognition path,
-          // and the caller needs a way forward that does not depend on it.
+          // No word has been transcribed since this turn started listening —
+          // whether or not the microphone picked up sound. The earlier version
+          // of this check only fired when the mic heard literal silence, which
+          // missed the far more common failure: the caller is audibly talking
+          // (the level meter sees it, lastVoiceAtRef keeps moving) but the
+          // recognition engine itself never returns a single result — a dead
+          // cloud-speech connection, a throttled endpoint, a browser quirk —
+          // and the call sits on "Listening" forever with nothing to show for
+          // it. Watching for "no words", not "no sound", is what actually
+          // bounds how long a caller can be stuck.
           watchdogFiredRef.current = true;
           setTypedFallback(true);
           setNotice(t("call.noSpeechHeard"));

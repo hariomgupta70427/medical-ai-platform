@@ -135,6 +135,14 @@ export function ChatShell({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const transcriptRef = useRef("");
+  /**
+   * Some browsers' speech-recognition engines (Chrome's cloud recogniser
+   * included) can simply stop responding — a throttled or unreachable
+   * endpoint, a flaky connection — without ever firing `onresult`, `onend`
+   * or `onerror`. Without a hard ceiling the mic button is then stuck on
+   * "listening" forever, with no event left to recover on.
+   */
+  const micTimeoutRef = useRef<number | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -330,6 +338,10 @@ export function ChatShell({
   }, [initialQuestion, initialMessages.length, send]);
 
   const stopListening = useCallback(() => {
+    if (micTimeoutRef.current !== null) {
+      window.clearTimeout(micTimeoutRef.current);
+      micTimeoutRef.current = null;
+    }
     recognitionRef.current?.stop();
     recognitionRef.current = null;
     // Stopping the recorder is what triggers transcription on the fallback path.
@@ -341,6 +353,7 @@ export function ChatShell({
   // Never leave the microphone open after leaving the page.
   useEffect(
     () => () => {
+      if (micTimeoutRef.current !== null) window.clearTimeout(micTimeoutRef.current);
       recognitionRef.current?.abort();
       if (recorderRef.current?.state === "recording") {
         recorderRef.current.stream.getTracks().forEach((track) => track.stop());
@@ -455,10 +468,18 @@ export function ChatShell({
           if (text.trim()) transcriptRef.current = text.trim();
         };
         recognition.onerror = () => {
+          if (micTimeoutRef.current !== null) {
+            window.clearTimeout(micTimeoutRef.current);
+            micTimeoutRef.current = null;
+          }
           setListening(false);
           recognitionRef.current = null;
         };
         recognition.onend = () => {
+          if (micTimeoutRef.current !== null) {
+            window.clearTimeout(micTimeoutRef.current);
+            micTimeoutRef.current = null;
+          }
           setListening(false);
           recognitionRef.current = null;
           const transcript = transcriptRef.current.trim();
@@ -471,6 +492,21 @@ export function ChatShell({
         recognitionRef.current = recognition;
         recognition.start();
         setListening(true);
+        // A dead recognition engine fires none of onresult/onend/onerror —
+        // this is the only thing standing between that and a mic button
+        // stuck on "listening" until the page is reloaded.
+        micTimeoutRef.current = window.setTimeout(() => {
+          micTimeoutRef.current = null;
+          if (recognitionRef.current !== recognition) return;
+          try {
+            recognition.abort();
+          } catch {
+            /* already stopped */
+          }
+          recognitionRef.current = null;
+          setListening(false);
+          if (!transcriptRef.current.trim()) setVoiceNotice(t("chat.voiceHint"));
+        }, 12_000);
         return;
       } catch {
         // fall through to the server path
