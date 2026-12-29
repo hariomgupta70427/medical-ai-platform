@@ -59,9 +59,21 @@ function modelFrom(name: string, fallback: string): string {
 
 /**
  * Live-verified models, overridable per deployment without a code change.
- * Groq IDs follow the Oct 2026 free roster (no Llama IDs). NVIDIA and
- * OpenRouter defaults are the small/fast variants that answered within
- * budget during the build check.
+ *
+ * Groq tightened its free tier hard on 2026-12-14: every chat model dropped
+ * to its own 100-request/day budget (confirmed from this project's own
+ * `x-ratelimit-limit-requests: 100` response header on both legs below, each
+ * counted independently per model) and 8,000 tokens/minute — down from the
+ * much larger pre-December allowance this cap used to assume. That is still
+ * a small budget overall, so the cascade falling through to Gemini, NVIDIA
+ * and OpenRouter is what actually keeps the app answering once both Groq
+ * legs are spent, not the Groq legs on their own.
+ *
+ * Gemini's free-tier numbers are not exposed via response headers the way
+ * Groq's are, and published figures for an unpaid API key range from roughly
+ * 250 to 1,500 requests/day depending on source and date; 250 is kept here
+ * as the conservative reading, so the breaker opens before a real 429 rather
+ * than after.
  */
 export function buildLegs(): Leg[] {
   const legs: Leg[] = [];
@@ -72,14 +84,14 @@ export function buildLegs(): Leg[] {
       provider: "groq",
       model: modelFrom("GROQ_MODEL_PRIMARY", "openai/gpt-oss-20b"),
       timeoutMs: 9_000,
-      dailyCap: 900,
+      dailyCap: 90,
     });
     legs.push({
       id: "groq-secondary",
       provider: "groq",
       model: modelFrom("GROQ_MODEL_SECONDARY", "openai/gpt-oss-120b"),
       timeoutMs: 9_000,
-      dailyCap: 900,
+      dailyCap: 90,
     });
   }
 
@@ -89,7 +101,7 @@ export function buildLegs(): Leg[] {
       provider: "gemini",
       model: modelFrom("GEMINI_MODEL", "gemini-flash-lite-latest"),
       timeoutMs: 10_000,
-      dailyCap: 350,
+      dailyCap: 250,
     });
   }
 
