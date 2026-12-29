@@ -14,10 +14,10 @@ type Quota = {
   yourRequestsToday: number;
 };
 
-const TONE: Record<Quota["status"], { bar: string; label: string; chip: string }> = {
-  healthy: { bar: "bg-data-self", label: "Healthy", chip: "text-data-self bg-data-self/12" },
-  busy: { bar: "bg-data-doctor", label: "Busy", chip: "text-data-doctor bg-data-doctor/14" },
-  limited: { bar: "bg-data-urgent", label: "Limited", chip: "text-data-urgent bg-data-urgent/14" },
+const TONE: Record<Quota["status"], { bar: string; labelKey: string; chip: string }> = {
+  healthy: { bar: "bg-data-self", labelKey: "usage.healthy", chip: "text-data-self bg-data-self/12" },
+  busy: { bar: "bg-data-doctor", labelKey: "usage.busy", chip: "text-data-doctor bg-data-doctor/14" },
+  limited: { bar: "bg-data-urgent", labelKey: "usage.limited", chip: "text-data-urgent bg-data-urgent/14" },
 };
 
 export function UsageCard({ compact = false }: { compact?: boolean }) {
@@ -68,7 +68,7 @@ export function UsageCard({ compact = false }: { compact?: boolean }) {
           {t("dashboard.usage")}
         </p>
         <p className="mt-2 text-[11.5px] leading-5 text-muted-foreground">
-          Usage is temporarily unavailable.
+          {t("usage.unavailable")}
         </p>
         <button
           type="button"
@@ -101,7 +101,7 @@ export function UsageCard({ compact = false }: { compact?: boolean }) {
           )}
         >
           <Activity className="h-3 w-3" />
-          {tone.label}
+          {t(tone.labelKey)}
         </span>
       </div>
 
@@ -124,8 +124,11 @@ export function UsageCard({ compact = false }: { compact?: boolean }) {
           aria-label={t("dashboard.usage")}
         >
           <div
-            className={cn("h-full rounded-full transition-[width] duration-700", tone.bar)}
-            style={{ width: `${Math.max(2, quota.percent)}%` }}
+            className={cn(
+              "h-full w-full origin-left rounded-full transition-transform duration-slow ease-soft",
+              tone.bar
+            )}
+            style={{ transform: `scaleX(${Math.max(2, quota.percent) / 100})` }}
           />
         </div>
       </div>
@@ -133,13 +136,13 @@ export function UsageCard({ compact = false }: { compact?: boolean }) {
       {!compact ? (
         <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-border/70 pt-4 text-[11.5px]">
           <div>
-            <dt className="text-muted-foreground">Your answers today</dt>
+            <dt className="text-muted-foreground">{t("usage.yourAnswers")}</dt>
             <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
               {quota.yourRequestsToday}
             </dd>
           </div>
           <div>
-            <dt className="text-muted-foreground">Tokens today</dt>
+            <dt className="text-muted-foreground">{t("usage.tokens")}</dt>
             <dd className="mt-0.5 font-semibold tabular-nums text-foreground">
               {quota.tokens.toLocaleString("en-IN")}
             </dd>
@@ -148,8 +151,7 @@ export function UsageCard({ compact = false }: { compact?: boolean }) {
       ) : null}
 
       <p className="mt-3 text-[10.5px] leading-5 text-muted-foreground/85">
-        Shared free-tier capacity. When it runs low, MediAI shows sourced general information instead
-        of failing.
+        {t("usage.freeTier")}
       </p>
     </div>
   );

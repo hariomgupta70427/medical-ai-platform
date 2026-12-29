@@ -15,6 +15,8 @@ export type EmergencyPayload = {
   body: string;
   call: string;
   flags: string[];
+  /** Self-harm language: also offer the mental-health helpline. */
+  crisis?: boolean;
 };
 
 export type ChatPayload = {

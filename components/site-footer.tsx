@@ -21,7 +21,11 @@ export function SiteFooter() {
             <p className="mt-4 max-w-sm text-[13.5px] leading-6 text-muted-foreground">
               {t("footer.tagline")} {t("footer.disclaimer")}
             </p>
-            <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-data-emergency/20 bg-data-emergency/8 px-3 py-1.5 text-[11.5px] font-medium text-data-emergency">
+            {/* Emergency line. Present from the first frame, in every state:
+                no reveal, no entrance, no animation of any kind. A warning
+                that fades in is a warning that was briefly not there. */}
+            <p className="mt-4 inline-flex items-start gap-2 rounded-full border border-data-emergency/25 bg-data-emergency/8 px-3.5 py-2 text-[11.5px] font-medium leading-5 text-data-emergency">
+              <span aria-hidden className="mt-[5px] h-1.5 w-1.5 shrink-0 rounded-full bg-data-emergency" />
               {t("footer.emergency")}
             </p>
           </div>
@@ -37,7 +41,7 @@ export function SiteFooter() {
                 { href: "/interactions", label: t("nav.interactions") },
               ].map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="link-underline text-muted-foreground hover:text-foreground">
+                  <Link href={l.href} className="link-underline py-1 leading-6 text-muted-foreground transition-colors duration-base ease-out hover:text-foreground">
                     {l.label}
                   </Link>
                 </li>
@@ -54,7 +58,7 @@ export function SiteFooter() {
                     href={s.href}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="link-underline text-muted-foreground hover:text-foreground"
+                    className="link-underline py-1 leading-6 text-muted-foreground transition-colors duration-base ease-out hover:text-foreground"
                   >
                     {s.label}
                   </a>
@@ -67,17 +71,17 @@ export function SiteFooter() {
             <p className="eyebrow">{t("footer.safety")}</p>
             <ul className="mt-4 space-y-2.5 text-[13.5px]">
               <li>
-                <Link href="/safety" className="link-underline text-muted-foreground hover:text-foreground">
+                <Link href="/safety" className="link-underline py-1 leading-6 text-muted-foreground transition-colors duration-base ease-out hover:text-foreground">
                   {t("nav.safety")}
                 </Link>
               </li>
               <li>
-                <Link href="/about" className="link-underline text-muted-foreground hover:text-foreground">
+                <Link href="/about" className="link-underline py-1 leading-6 text-muted-foreground transition-colors duration-base ease-out hover:text-foreground">
                   {t("nav.about")}
                 </Link>
               </li>
               <li>
-                <Link href="/login" className="link-underline text-muted-foreground hover:text-foreground">
+                <Link href="/login" className="link-underline py-1 leading-6 text-muted-foreground transition-colors duration-base ease-out hover:text-foreground">
                   {t("common.signIn")}
                 </Link>
               </li>

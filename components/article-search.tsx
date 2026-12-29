@@ -71,7 +71,7 @@ function ArticleRow({
         {article.year ? <Badge variant="outline">{article.year}</Badge> : null}
         {article.citedBy > 0 ? (
           <span className="text-[11px] text-muted-foreground">
-            {article.citedBy.toLocaleString("en-IN")} citations
+            {t("articles.citations", { count: article.citedBy.toLocaleString("en-IN") })}
           </span>
         ) : null}
         <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground/70">
@@ -106,7 +106,7 @@ function ArticleRow({
         </p>
       ) : (
         <p className="mt-3 text-[12.5px] text-muted-foreground">
-          No abstract is available for this record.
+          {t("articles.noAbstract")}
         </p>
       )}
 
@@ -325,7 +325,7 @@ export function ArticleSearch({
           </span>
           <p className="mt-4 text-[14px] font-medium text-foreground">{t("articles.noResults")}</p>
           <p className="mt-1.5 text-[12px] text-muted-foreground">
-            Try a broader topic, or search the generic name of a medicine.
+            {t("articles.broaderHint")}
           </p>
         </div>
       )}
@@ -333,8 +333,7 @@ export function ArticleSearch({
       <div className="mt-8 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-muted/30 px-4 py-3">
         <Quote className="h-4 w-4 shrink-0 text-primary/70" strokeWidth={1.8} />
         <p className="flex-1 text-[11.5px] leading-5 text-muted-foreground">
-          Only open-access records are searched. Abstracts are shown as published — MediAI does not
-          rewrite them.
+          {t("articles.openOnly")}
         </p>
         <a
           href="https://europepmc.org/"

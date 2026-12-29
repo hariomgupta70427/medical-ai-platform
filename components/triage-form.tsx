@@ -33,11 +33,7 @@ type TriageResponse = {
   saved: boolean;
 };
 
-const EXAMPLES = [
-  "Sore throat, mild fever and a cough",
-  "Headache for three days, worse in the evening",
-  "Stomach pain after eating, feeling sick",
-];
+const EXAMPLE_KEYS = ["triage.example1", "triage.example2", "triage.example3"];
 
 export function TriageForm({ signedIn }: { signedIn: boolean }) {
   const { t, locale } = useI18n();
@@ -124,7 +120,7 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
             <p className="mt-3 text-[11.5px] text-muted-foreground">
               {data.saved
                 ? t("common.saved")
-                : "This check was not saved to your history."}{" "}
+                : t("triage.notSaved")}{" "}
               <Link href="/dashboard" className="font-medium text-primary hover:underline">
                 {t("common.dashboard")}
               </Link>
@@ -178,10 +174,10 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
             </span>
             <div>
               <p className="text-[12.5px] font-semibold text-foreground">
-                {t("triage.emergencyTitle")}
+                {t(data.result.emergency ? "triage.emergencyTitle" : "triage.ifWorse")}
               </p>
               <p className="mt-1 text-[11.5px] leading-5 text-muted-foreground">
-                {t("triage.emergencyBody")}
+                {data.result.emergency ? t("triage.emergencyBody") : t("chat.disclaimer")}
               </p>
               <a
                 href="tel:112"
@@ -218,7 +214,7 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
           />
 
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {EXAMPLES.map((example) => (
+            {EXAMPLE_KEYS.map((key) => t(key)).map((example) => (
               <button
                 key={example}
                 type="button"
@@ -287,7 +283,7 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
             aria-valuemin={1}
             aria-valuemax={10}
             aria-valuenow={severity}
-            aria-valuetext={`${severity} of 10`}
+            aria-valuetext={t("triage.valueOfTen", { value: severity })}
           />
           <div className="mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
             <span>1 · {t("triage.severityMild")}</span>
@@ -357,22 +353,12 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
 
       <aside className="min-w-0 space-y-4 lg:col-span-5">
         <div className="rounded-2xl border border-border bg-muted/30 p-5">
-          <p className="eyebrow">How this works</p>
+          <p className="eyebrow">{t("triage.how")}</p>
           <ol className="mt-3 space-y-3">
-            {[
-              {
-                title: "Rules run first",
-                body: "A fixed red-flag detector reads your words before any model is called. Chest pain, breathing difficulty, stroke signs and self-harm language escalate immediately.",
-              },
-              {
-                title: "The model never decides urgency",
-                body: "Urgency comes from the rules, your severity and how long it has lasted. A model may add general context, but it cannot lower the level.",
-              },
-              {
-                title: "You get next steps, not a label",
-                body: "The output tells you when and where to get checked. It never names a condition or gives you a personal dose.",
-              },
-            ].map((item, i) => (
+            {[1, 2, 3].map((n) => ({
+              title: t(`triage.how${n}Title`),
+              body: t(`triage.how${n}Body`),
+            })).map((item, i) => (
               <li key={item.title} className="flex gap-3">
                 <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary">
                   {i + 1}
@@ -401,7 +387,7 @@ export function TriageForm({ signedIn }: { signedIn: boolean }) {
           </p>
           <a
             href="tel:112"
-            className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90"
+            className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90 dark:text-neutral-950"
           >
             {t("common.call112")}
           </a>

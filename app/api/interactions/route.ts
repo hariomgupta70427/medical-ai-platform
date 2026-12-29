@@ -1,6 +1,7 @@
 import { apiError, getClientIp, json, safeText } from "@/lib/api";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getInteractionSections } from "@/lib/openfda";
+import { resolveMedicine } from "@/lib/medicines";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,11 +17,20 @@ export async function GET(req: Request) {
 
   const params = new URL(req.url).searchParams;
   const raw = safeText(params.get("drugs"), 240);
-  const names = raw
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, 4);
+  // US labels do not know Indian brand names, so look up each salt instead.
+  const names = Array.from(
+    new Set(
+      raw
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .slice(0, 4)
+        .flatMap((name) => {
+          const resolved = resolveMedicine(name);
+          return resolved.ingredients.length ? resolved.ingredients.map((i) => i.lookup) : [name];
+        })
+    )
+  ).slice(0, 12);
 
   if (!names.length) return apiError("Add at least one medicine name.");
 

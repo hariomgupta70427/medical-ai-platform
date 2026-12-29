@@ -38,7 +38,8 @@ export async function PATCH(req: Request) {
       );
       const stored = rows[0]?.password_hash ?? null;
       const current = body.currentPassword ?? "";
-      const valid = await verifyPassword(current, stored);
+      // Google-only accounts have no password yet; the signed-in user may set one.
+      const valid = stored ? await verifyPassword(current, stored) : true;
       if (!valid) return apiError("Your current password is incorrect.", 403, "BAD_PASSWORD");
 
       const problem = passwordProblem(body.newPassword);

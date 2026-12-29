@@ -296,7 +296,7 @@ async function callGemini(
   try {
     const url =
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(leg.model)}` +
-      `:generateContent?key=${encodeURIComponent(key)}`;
+      `:generateContent`;
 
     const body: Record<string, unknown> = {
       contents,
@@ -308,7 +308,7 @@ async function callGemini(
     };
     if (system) body.systemInstruction = { parts: [{ text: system }] };
 
-    const { status, json } = await postJson(url, {}, body, timeoutMs);
+    const { status, json } = await postJson(url, { "x-goog-api-key": key }, body, timeoutMs);
 
     if (status < 200 || status >= 300) {
       const detail =

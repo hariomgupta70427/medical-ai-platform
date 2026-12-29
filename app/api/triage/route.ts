@@ -63,9 +63,6 @@ export async function POST(req: Request) {
   const locale = pickLocale(body.locale, user?.locale);
   const who = user ? `user:${user.id}` : `ip:${getClientIp(req)}`;
 
-  const limit = await checkRateLimit(`triage:${who}`, user ? 30 : 8, 60 * 60);
-  if (!limit.ok) return apiError(translate(locale, "common.slowDown"), 429, "SLOW_DOWN");
-
   const result: TriageResult = assessSymptoms(
     {
       symptoms: body.symptoms,
@@ -74,6 +71,12 @@ export async function POST(req: Request) {
     },
     locale
   );
+
+  // Emergency results are rule-only and are never rate limited.
+  if (!result.emergency) {
+    const limit = await checkRateLimit(`triage:${who}`, user ? 30 : 8, 60 * 60);
+    if (!limit.ok) return apiError(translate(locale, "common.slowDown"), 429, "SLOW_DOWN");
+  }
 
   let enrichment: (Enrichment & { degraded: boolean }) | null = null;
 
@@ -104,6 +107,7 @@ export async function POST(req: Request) {
     }
   }
 
+  let saved = false;
   if (user && body.save) {
     try {
       await execute(
@@ -122,6 +126,7 @@ export async function POST(req: Request) {
           nowIso(),
         ]
       );
+      saved = true;
     } catch (err) {
       console.error("triage save failed", err instanceof Error ? err.message : err);
     }
@@ -130,6 +135,6 @@ export async function POST(req: Request) {
   return json({
     result,
     enrichment,
-    saved: Boolean(user && body.save),
+    saved,
   });
 }

@@ -5,7 +5,7 @@
  */
 
 import type { Locale } from "@/lib/i18n";
-import { detectRedFlags, type RedFlagHit } from "@/lib/safety";
+import { detectRedFlags, normaliseForSafety, type RedFlagHit } from "@/lib/safety";
 
 export type Urgency = "self-care" | "see-doctor-soon" | "urgent" | "emergency";
 
@@ -179,27 +179,36 @@ const GENERAL_INFO: Record<Locale, string> = {
     "Kai symptoms ke common, non-serious causes hote hain, aur kai serious conditions ordinary symptoms se shuru hoti hain. Isliye neeche next steps ye batate hain ki kab aur kahan jaanch karani hai, na ki kisi bimari ka naam.",
 };
 
+// No \b around Devanagari: JavaScript word boundaries are ASCII-only, so a
+// boundary-anchored Hindi pattern can never match.
 const URGENT_PATTERNS: RegExp[] = [
-  /\bhigh fever\b/,
-  /\bfever (above|over) 10[3-9]\b/,
-  /\bcan('|’)?t keep (fluids|water|anything) down\b/,
+  /\bhigh(-grade)? fever\b/,
+  /\bfever (of |above |over )?10[3-7](\.\d)?\b/,
+  /\b10[3-7](\.\d)? ?(°|degree|deg|f\b)/,
+  /\b(can't|cant|cannot) keep (fluids|water|anything|food) down\b/,
   /\bdehydrat/,
-  /\bconfusion\b/,
+  /\bconfus(ed|ion)\b/,
   /\bvision changes?\b/,
+  /\bblurr(ed|y) vision\b/,
   /\bwheez/,
   /\brash (is )?spreading\b/,
-  /\bblood in (my )?(stool|urine)\b/,
+  /\bblood in (my )?(stool|urine|potty)\b/,
+  /\b(black|tarry) stools?\b/,
   /\bunexplained weight loss\b/,
   /\blump\b/,
-  /\bतेज बुखार/,
-  /\bउल्टी नहीं रुक/,
-  /\bपानी नहीं रुक/,
-  /\bभ्रम/,
-  /\bनज़र में बदलाव/,
-  /\bतेज बुखार/,
-  /\btez bukhar\b/,
-  /\bulti nahi ruk\b/,
-  /\bpaani nahi ruk\b/,
+  /(तेज|तेज़) (बुखार|ज्वर)/,
+  /बुखार( \S+)? (तेज|तेज़)/,
+  /उल्टी( \S+)? (नहीं रुक|रुक नहीं|बंद नहीं)/,
+  /पानी( \S+)? (नहीं रुक|नहीं टिक)/,
+  /भ्रम/,
+  /(नज़र|नजर) (में बदलाव|धुंधल)/,
+  /धुंधला (दिख|दिखाई)/,
+  /(पेशाब|मल) में खून/,
+  /\b(tez|bahut) bukhar\b/,
+  /\bbukhar( \S+)? (tez|zyada|jyada)\b/,
+  /\bulti( \S+)? (nahi ruk|ruk nahi|band nahi)/,
+  /\bpaani( \S+)? (nahi ruk|nahi tik)/,
+  /\bdhundhla\b/,
 ];
 
 function splitSymptoms(text: string): string[] {
@@ -220,7 +229,8 @@ export function assessSymptoms(input: TriageInput, locale: Locale): TriageResult
   const severity = Math.min(10, Math.max(1, Math.round(Number(input.severity) || 1)));
   const duration = input.duration;
 
-  const urgentKeyword = URGENT_PATTERNS.some((p) => p.test(symptomsText.toLowerCase()));
+  const normalised = normaliseForSafety(symptomsText);
+  const urgentKeyword = URGENT_PATTERNS.some((p) => p.test(normalised));
 
   let urgency: Urgency = "self-care";
   if (safety.emergency) urgency = "emergency";

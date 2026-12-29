@@ -14,7 +14,7 @@ const SaveSchema = z.object({
   authors: z.string().trim().max(1_000).optional().nullable(),
   journal: z.string().trim().max(300).optional().nullable(),
   year: z.coerce.number().int().min(1800).max(2200).optional().nullable(),
-  url: z.string().trim().url().max(1_000),
+  url: z.string().trim().url().max(1_000).startsWith("https://"),
   abstract: z.string().trim().max(8_000).optional().nullable(),
 });
 

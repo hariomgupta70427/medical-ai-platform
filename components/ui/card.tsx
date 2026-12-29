@@ -1,11 +1,32 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+  /**
+   * Give the card the product's standard hover physics: a 2px lift and a
+   * warming border. Opt-in, because most cards are not clickable and a card
+   * that moves when you are only reading it is noise.
+   *
+   * Transform and border-colour only — the resting shadow is static. A card
+   * that animated `shadow-soft` → `shadow-card` would repaint a 60px blur
+   * on every frame of the hover, which is exactly the effect this costs
+   * nothing to fake and everything to do literally.
+   */
+  interactive?: boolean;
+}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, interactive = false, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-2xl border border-border bg-card text-card-foreground shadow-soft", className)}
+      className={cn(
+        "rounded-2xl border border-border bg-card text-card-foreground shadow-soft",
+        interactive && [
+          "transition-[transform,border-color] duration-base ease-soft",
+          "lift press [@media(hover:hover)]:hover:border-primary/30",
+        ],
+        className
+      )}
       {...props}
     />
   )

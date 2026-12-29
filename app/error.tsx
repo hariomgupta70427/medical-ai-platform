@@ -46,7 +46,7 @@ export default function GlobalError({
 
         {error.digest ? (
           <p className="mt-5 font-mono text-[10.5px] text-muted-foreground/70">
-            Reference: {error.digest}
+            {t("error.reference", { id: error.digest })}
           </p>
         ) : null}
       </div>

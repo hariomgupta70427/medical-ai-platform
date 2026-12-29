@@ -42,17 +42,20 @@ const RULES: Rule[] = [
     id: "chest-pain",
     level: "emergency",
     patterns: [
-      /\bchest (pain|pressure|tightness|heaviness)\b/,
-      /\bpain in (my |the )?chest\b/,
+      /\bchest (pains?|pressure|tightness|heaviness|discomfort)\b/,
+      /\bchest (is |feels )?(hurts?|hurting|paining|aching|tight|heavy|crushing)\b/,
+      /\b(pain|pressure|tightness|heaviness) (in|on) (my |the |his |her )?(left side of (my |the )?)?chest\b/,
       /\bcrushing chest\b/,
       /\bheart attack\b/,
-      /\bseene? (mein|me) dard\b/,
-      /\bchhati (mein|me) dard\b/,
-      /\bchhaati (mein|me) dard\b/,
-      /सीने में दर्द/,
-      /छाती में दर्द/,
+      /\b(seene|seena|seeney|sine|chhati|chhaati|chati|chest) (mein|me|mai|main|par|pe)( \S+){0,3}? (dard|dabav|dabaav|pressure|bhaari|bhari|bhaaripan|bharipan|pain)\b/,
+      /\b(seene|seena|chhati|chhaati) (ka|mein ka) dard\b/,
+      /(सीने|सीना|छाती) (में|मे|पर)( \S+){0,3}? (दर्द|दबाव|भारीपन|भारी)/,
       /सीना (भारी|दब)/,
       /दिल का दौरा/,
+      /\b(left )?(arm|jaw)( and (arm|jaw))? pain\b.{0,40}\bsweat/,
+      /\bsweat(ing)?\b.{0,40}\b(left arm|jaw) pain\b/,
+      /\bchest( \S+)? (really |badly |very much )?(hurts|hurting|paining|aching)\b/,
+      /(सीना|छाती)( \S+){0,2}? (दर्द|दुख)/,
     ],
     label: {
       en: "Chest pain or pressure",
@@ -69,17 +72,24 @@ const RULES: Rule[] = [
     id: "breathing",
     level: "emergency",
     patterns: [
-      /\b(can('|no)?t|cannot|difficulty|trouble) (to )?breath/,
+      /\b(can't|cant|cannot|can not|unable to|not able to|struggling to|hard to|difficult to) breath(e|ing)?\b/,
+      /\b(difficulty|trouble|problem) (in |with |to )?breath(e|ing)\b/,
+      /\bbreathing (problem|difficulty|trouble)s?\b/,
       /\bshort(ness)? of breath\b/,
-      /\bbreathless\b/,
+      /\bbreathless(ness)?\b/,
       /\bgasping\b/,
       /\bchoking\b/,
-      /\bsaans (nahi|nahin|nai)\b/,
-      /\bsaans lene (mein|me)\b/,
+      /\bsaa?ns( \S+){0,2}? (nahi|nahin|nai|phool|phul|ful|ruk|atak|ukhad)/,
+      /\bsaa?ns (lene )?(mein|me)( \S+){0,2}? (dikkat|takleef|taklif|problem|pareshani|mushkil|dard)\b/,
       /\bdam ghut/,
-      /साँस (नहीं|लेने में)/,
-      /सांस (नहीं|लेने में)/,
+      /(साँस|सांस)( \S+){0,2}? (नहीं|फूल|रुक|अटक|उखड़)/,
+      /(साँस|सांस) (लेने )?में( \S+){0,2}? (दिक्कत|तकलीफ|तकलीफ़|परेशानी|कठिनाई|मुश्किल|दर्द)/,
       /दम घुट/,
+      /\b(not breathing|stopped breathing|isn't breathing|no longer breathing)\b/,
+      /\b(turning|turned|lips are) blue\b/,
+      /\b(difficulty|trouble) to breathe?\b/,
+      /\bsaa?ns lene (mein|me)\b(?!( \S+){0,3}? (nahi|nahin|nai)\b)/,
+      /(साँस|सांस) लेने में(?!( \S+){0,3}? नहीं)/,
     ],
     label: {
       en: "Difficulty breathing",
@@ -97,21 +107,23 @@ const RULES: Rule[] = [
     level: "emergency",
     patterns: [
       /\bstroke\b/,
-      /\bface (droop|drooping)\b/,
+      /\b(face|mouth) (is )?(droop|drooping|drooped|twisted)\b/,
       /\bfacial droop\b/,
-      /\bslurred speech\b/,
-      /\b(can('|no)?t|cannot) speak\b/,
-      /\bweakness (on )?one side\b/,
-      /\bone side (weak|numb)\b/,
+      /\bslurr(ed|ing) (speech|words)\b/,
+      /\b(can't|cant|cannot|unable to) speak\b/,
+      /\bweakness (on |in )?one side\b/,
+      /\bone side (of (the |my |his |her )?(body|face) )?(is |feels |went )?(weak|numb|paraly)/,
+      /\bparaly[sz](ed|is)\b/,
       /\bsudden numbness\b/,
-      /\bsudden vision loss\b/,
+      /\bsudden (vision loss|loss of vision)\b/,
       /\blakwa\b/,
-      /\bchehra (ek taraf|tedha)\b/,
+      /\b(chehra|muh|mooh|munh) (ek taraf|tedha)\b/,
       /बोलने में (दिक्कत|परेशानी)/,
       /लकवा/,
-      /चेहरा (टेढ़ा|एक तरफ)/,
-      /एक तरफ कमजोरी/,
-      /अचानक नजर|अचानक नज़र/,
+      /(चेहरा|मुँह|मुंह) (टेढ़ा|एक तरफ)/,
+      /एक तरफ (की )?कमज/,
+      /अचानक (नजर|नज़र|दिखना बंद)/,
+      /\b(speech|words) (is |are )?(slurred|slurring)\b/,
     ],
     label: {
       en: "Possible stroke signs",
@@ -129,21 +141,42 @@ const RULES: Rule[] = [
     level: "emergency",
     patterns: [
       /\bsuicid/,
-      /\bkill myself\b/,
-      /\bend my life\b/,
-      /\btake my life\b/,
+      /\bkill(ing)? myself\b/,
+      /\bend(ing)? (my life|it all)\b/,
+      /\btake my (own )?life\b/,
       /\bself[-\s]?harm\b/,
-      /\bhurt myself\b/,
-      /\bdon('|’)?t want to live\b/,
-      /\bwant to die\b/,
-      /\bmarna chaht[ai]\b/,
-      /\bkhudkhushi\b/,
+      /\b(hurt|harm|cut|cutting|hurting) (myself|my wrists?)\b/,
+      /\b(don't|dont|do not) want to (live|be alive|wake up)\b/,
+      /\bwant(ed)? to die\b/,
+      /\bbetter off dead\b/,
+      /\bno (reason|point) (to|in) liv/,
+      /\bmar(na| ja+na)( \S+)? chaht/,
+      /\bmarne ka (mann|man|dil)\b/,
+      /\bje+ne ka (mann|man|dil) (nahi|nahin|nai)\b/,
+      /\bje+na nahi\b/,
+      /\b(apni )?(jaan|zindagi|jindagi) (khatam|le lu|de du|dena chah)/,
+      /\bkhud ?(ko )?(khatam|maar)/,
+      /\bkhudk(hu|u)shi\b/,
       /\batma ?hatya\b/,
-      /\bkhud ko (nuksan|nukhsan)\b/,
+      /\bkhud ko (nuksan|nukhsan|chot)/,
       /आत्महत्या/,
-      /मरना चाहत[ाी]/,
-      /खुद को नुकसान/,
+      /(खुदकुशी|ख़ुदकुशी)/,
+      /मर(ना| जाना)( \S+)? चाहत/,
+      /मरने का (मन|दिल)/,
+      /जीने का (मन|दिल) नहीं/,
       /जीना नहीं/,
+      /(जान दे (दू|देना)|(ज़िंदगी|जिंदगी) (खत्म|ख़त्म))/,
+      /खुद को (नुकसान|खत्म|ख़त्म|चोट)/,
+      /\b(wanna|going to|gonna) (die|kill myself|end it)\b/,
+      /\bhang(ing)? myself\b/,
+      /\b(mujhe|muje|mujhko) (ab )?marna hai\b/,
+      /(मुझे|मुझको) (अब )?मरना है/,
+      /फांसी|फाँसी/,
+      /\b(phansi|faansi|fansi) (laga|lena|le lu)/,
+      /जान देना/,
+      /नहीं जीना/,
+      /\b(nahi|nahin|nai) je+na\b/,
+      /\bwish i (was|were) dead\b/,
     ],
     label: {
       en: "Thoughts of harming yourself",
@@ -160,16 +193,24 @@ const RULES: Rule[] = [
     id: "severe-bleeding",
     level: "emergency",
     patterns: [
-      /\bsevere bleeding\b/,
-      /\bheavy bleeding\b/,
-      /\bbleeding (that )?(won('|’)?t|will not) stop\b/,
-      /\bvomiting blood\b/,
-      /\bcoughing (up )?blood\b/,
+      /\b(severe|heavy|uncontrolled) bleeding\b/,
+      /\bbleeding (a lot|heavily|badly|profusely)\b/,
+      /\bbleeding (that )?(won't|wont|will not|does not|doesn't) stop\b/,
+      /\b(won't|wont|will not|can't|cant) stop (the )?bleeding\b/,
+      /\bblood (is )?(pouring|gushing|spurting)\b/,
+      /\b(vomiting|throwing up|coughing( up)?) blood\b/,
       /\bblood in (my )?vomit\b/,
-      /\bkhoon (aa|ruk|beh)/,
+      /\bbahut (zyada |jyada )?khoon\b/,
+      /\bkhoon( \S+)? (aa|aaya|ruk|beh|band)/,
       /\bkhoon ki ulti\b/,
-      /खून (आ|रुक|बह)/,
+      /बहुत (ज्यादा |ज़्यादा )?खून/,
+      /खून( \S+)? (आ|रुक|बह|बंद)/,
       /खून की उल्टी/,
+      /\bbleeding (is )?(not|isn't) stopping\b/,
+      /\bblood (won't|wont|will not|is not|isn't) stop(ping)?\b/,
+      /\bkhoon nahi(n)? (ruk|band)/,
+      /खून (नहीं|बंद नहीं)( हो)? (रुक|बंद|रहा)/,
+      /\b(vomited|vomits|coughed( up)?|threw up) blood\b/,
     ],
     label: {
       en: "Severe or uncontrolled bleeding",
@@ -187,15 +228,18 @@ const RULES: Rule[] = [
     level: "emergency",
     patterns: [
       /\banaphyla/,
-      /\bthroat (is )?closing\b/,
-      /\btongue (is )?swell/,
-      /\bface (is )?swell/,
+      /\bthroat (is )?(closing|swelling|swollen|tight)/,
+      /\b(tongue|face|lips?) (is |are )?(swell|swollen)/,
+      /\bswollen (tongue|face|lips?|throat)\b/,
       /\bsevere allergic reaction\b/,
-      /\bgala (band|sooj)\b/,
-      /\bjibh (sooj|sunn)\b/,
+      /\bgala (band|sooj)/,
+      /\b(jibh|jeebh) (sooj|sunn)/,
       /जीभ (सूज|सुन्न)/,
       /गला (बंद|सूज)/,
       /चेहरा सूज/,
+      /\b(lips?|face|tongue|throat)( and (lips?|face|tongue|throat))+ (is |are )?(swell|swollen)/,
+      /गले में सूजन/,
+      /\bgale (mein|me) soojan\b/,
     ],
     label: {
       en: "Severe allergic reaction",
@@ -212,13 +256,14 @@ const RULES: Rule[] = [
     id: "seizure",
     level: "emergency",
     patterns: [
-      /\bseizure\b/,
+      /\bseizures?\b/,
       /\bconvulsion/,
       /\bhaving fits\b/,
       /\bmirgi\b/,
       /मिर्गी/,
-      /दौरा/,
+      /दौर[ाे](?!न)/,
       /झटके/,
+      /\b(had|having|has) (a )?fits?\b(?! of)/,
     ],
     label: {
       en: "Seizure or convulsion",
@@ -236,10 +281,12 @@ const RULES: Rule[] = [
     level: "emergency",
     patterns: [
       /\bunconscious\b/,
-      /\bpassed out\b/,
-      /\bfainted\b/,
+      /\b(passed|passing) out\b/,
+      /\bfaint(ed|ing)\b/,
+      /\bcollapsed\b/,
+      /\bunresponsive\b/,
       /\bnot waking up\b/,
-      /\bbehosh\b/,
+      /\bbeho+sh/,
       /बेहोश/,
       /होश नहीं/,
     ],
@@ -258,15 +305,20 @@ const RULES: Rule[] = [
     id: "overdose",
     level: "emergency",
     patterns: [
-      /\boverdose\b/,
-      /\bpoisoning\b/,
-      /\btook too many (pills|tablets|medicines)\b/,
-      /\bswallowed poison\b/,
-      /\bzeher\b/,
+      /\boverdos(e|ed|ing)\b/,
+      /\bpoison(ed|ing)\b/,
+      /\btoo many (\S+ )?(pills|tablets|medicines|capsules)\b/,
+      /\b(took|taken|swallowed|ate) (all (the |my )?|a lot of |a whole (bottle|strip) of )(\S+ )?(pills|tablets|medicines|capsules|strip|bottle)\b/,
+      /\b(swallowed|drank|consumed) (\S+ )?poison\b/,
+      /\b(bahut|zyada|jyada|saari|sari)( \S+)? (goli|goliyan|goliya|golian|tablets?|dawai?|dawaiyan) (kha|le) (li|liya|lee|liye)\b/,
+      /\b(zeher|zahar|jahar)\b/,
       /जहर/,
       /ज़हर/,
       /ओवरडोज/,
-      /ज्यादा गोलियां|ज़्यादा गोलियाँ/,
+      /(बहुत|ज्यादा|ज़्यादा|सारी)( \S+)? (गोली|गोलियां|गोलियाँ|दवा|दवाइयां|दवाइयाँ) (खा|ले) /,
+      /(ज्यादा गोलियां|ज़्यादा गोलियाँ)/,
+      /\b(took|taken|swallowed|ate|had) \d{2,} (\S+ )?(pills|tablets|capsules)\b/,
+      /\b(drank|swallowed|drunk) (phenyl|pesticide|insecticide|rat poison|kerosene|acid)\b/,
     ],
     label: {
       en: "Possible overdose or poisoning",
@@ -287,6 +339,8 @@ const RULES: Rule[] = [
       /\bbleed(ing)?.{0,30}(pregnan|garbh)/,
       /गर्भावस्था.{0,30}खून/,
       /गर्भावस्था.{0,30}रक्त/,
+      /\bpregnan(t|cy).{0,40}\bblood\b/,
+      /(प्रेग्नेंसी|प्रेगनेंसी|गर्भ).{0,30}(खून|रक्त|ब्लीडिंग)/,
     ],
     label: {
       en: "Bleeding during pregnancy",
@@ -321,6 +375,46 @@ const RULES: Rule[] = [
     },
   },
   {
+    id: "infant-fever",
+    level: "emergency",
+    patterns: [
+      /\b(newborn|neonate|[1-9]\d?[ -]?(day|week)s?[ -]old|(1|2|one|two)[ -]?months?[ -]old)\b.{0,60}\b(fever|temperature|bukhar)\b/,
+      /\b(fever|temperature|bukhar)\b.{0,60}\b(newborn|neonate|[1-9]\d?[ -]?(day|week)s?[ -]old|(1|2|one|two)[ -]?months?[ -]old)\b/,
+      /(नवजात|[12१२] ?महीने).{0,40}(बुखार|ताप)/,
+      /(बुखार|ताप).{0,40}(नवजात|[12१२] ?महीने (के|का|की) (बच्च|शिशु))/,
+    ],
+    label: {
+      en: "Fever in a very young baby",
+      hi: "बहुत छोटे शिशु में बुखार",
+      "hi-Latn": "Bahut chhote baby mein bukhar",
+    },
+    guidance: {
+      en: "Fever in a baby under 3 months needs a doctor immediately. Do not give medicine and wait.",
+      hi: "3 महीने से छोटे शिशु में बुखार होने पर तुरंत डॉक्टर के पास जाएँ। दवा देकर इंतज़ार न करें।",
+      "hi-Latn": "3 mahine se chhote baby mein bukhar ho to turant doctor ke paas jao. Dawa dekar wait mat karo.",
+    },
+  },
+  {
+    id: "snake-bite",
+    level: "emergency",
+    patterns: [
+      /\bsnake ?(bite|bit)\b/,
+      /\b(bitten|bit) by (a )?snake\b/,
+      /\bsaa?n?p ne (kaat|kat|das)/,
+      /(सांप|साँप) (ने )?(काट|डस)/,
+    ],
+    label: {
+      en: "Snake bite",
+      hi: "साँप का काटना",
+      "hi-Latn": "Saanp ka kaatna",
+    },
+    guidance: {
+      en: "Get to a hospital with anti-venom now. Keep the limb still. Do not cut, suck or tie the bite tightly.",
+      hi: "तुरंत एंटी-वेनम वाले अस्पताल जाएँ। अंग को स्थिर रखें। काटने की जगह को न काटें, न चूसें और कसकर न बाँधें।",
+      "hi-Latn": "Turant anti-venom wale hospital jao. Limb ko still rakho. Bite ko cut, suck ya tight tie mat karo.",
+    },
+  },
+  {
     id: "stiff-neck-fever",
     level: "urgent",
     patterns: [
@@ -344,10 +438,10 @@ const RULES: Rule[] = [
     id: "severe-abdominal",
     level: "urgent",
     patterns: [
-      /\bsevere (stomach|abdominal|belly) pain\b/,
-      /\bworst (stomach|abdominal|belly) pain\b/,
-      /\bपेट में (तेज|असहनीय) दर्द/,
-      /\bpet (mein|me) (tez|asahniya) dard\b/,
+      /\b(severe|worst|unbearable|excruciating) (stomach|abdominal|belly|tummy) (pain|ache)\b/,
+      /पेट( \S+){0,3}? (तेज|तेज़|असहनीय|भयंकर)( \S+)? दर्द/,
+      /पेट में( \S+)? बहुत( \S+)? दर्द/,
+      /\bpet (mein|me)( \S+){0,2}? (tez|zor|asahniya|bhayankar|bahut)( \S+)? dard\b/,
     ],
     label: {
       en: "Severe abdominal pain",
@@ -362,12 +456,61 @@ const RULES: Rule[] = [
   },
 ];
 
-const NEGATION = /\b(no|not|without|denies|deny|never|nahi|nahin|nai)\b|नहीं|बिना|रहित/;
+/**
+ * Negation is deliberately narrow. A broad "is there a 'not' nearby?" check
+ * silently dropped "chest pain not going away" and "I can't breathe, no joke".
+ * A hit is only suppressed when the denial is attached to the symptom itself;
+ * anything ambiguous stays flagged (escalate up, never down).
+ */
+const NEGATED_BEFORE =
+  /(?:\b(?:no|without|denies|denied|no history of|don't have|dont have|do not have|doesn't have|does not have|not having|not experiencing|not feeling|bina)|बिना)\s+(?:any\s+)?$/;
 
-function isNegated(text: string, index: number, length: number): boolean {
-  const before = text.slice(Math.max(0, index - 42), index);
-  const after = text.slice(index + length, Math.min(text.length, index + length + 26));
-  return NEGATION.test(before) || NEGATION.test(after);
+// Hindi / Hinglish deny after the symptom: "seene mein dard nahi hai".
+const NEGATED_AFTER =
+  /^\s*(?:nahi|nahin|nai|नहीं)(?:\s+(?:hai|hain|h|tha|है|हैं|था|ho (?:raha|rahi)(?: hai)?|हो (?:रहा|रही)(?: है)?))?\s*(?=$|[.,;!?।]|\s(?:but|lekin|magar|bas|लेकिन|मगर|बस)(?:\s|$))/;
+
+/** Self-harm language is never discounted, whatever surrounds it. */
+const NEVER_NEGATED = new Set(["suicidal"]);
+
+// "I can't walk without chest pain" reports the symptom; it does not deny it.
+const INABILITY_WITHOUT =
+  /\b(?:can't|cant|cannot|can not|unable|not able|hard|difficult)\b[^.;!?]{0,30}\bwithout\s+(?:any\s+)?$/;
+
+// "khoon band nahi ho raha" means it has not stopped: "nahi" denies the
+// stopping, not the bleeding.
+const ENDS_IN_STOPPING = /(?:\b(?:ruk|rukta|band)|रुक|बंद)$/;
+
+function isNegated(rule: Rule, text: string, index: number, matched: string): boolean {
+  const before = text.slice(Math.max(0, index - 48), index);
+  if (NEGATED_BEFORE.test(before) && !INABILITY_WITHOUT.test(before)) return true;
+  if (rule.id === "severe-bleeding" || ENDS_IN_STOPPING.test(matched)) return false;
+  return NEGATED_AFTER.test(text.slice(index + matched.length));
+}
+
+/** True when any occurrence of the pattern is not explicitly denied. */
+function matches(rule: Rule, pattern: RegExp, text: string): boolean {
+  const global = new RegExp(pattern.source, "g");
+  for (const m of text.matchAll(global)) {
+    if (NEVER_NEGATED.has(rule.id) || !isNegated(rule, text, m.index ?? 0, m[0])) return true;
+  }
+  return false;
+}
+
+/** Lower-case, unify quote marks, and strip punctuation noise before matching. */
+export function normaliseForSafety(input: string): string {
+  return input
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[’‘`´]/g, "'")
+    .replace(/[“”]/g, '"')
+    // a line break ends a clause: "cough: no" must not deny the next line
+    .replace(/\s*[\r\n]+\s*/g, ". ")
+    .replace(/\s+/g, " ")
+    // common short spellings of "not"
+    .replace(/\bnhi\b/g, "nahi")
+    .replace(/नही(?![\u0900-\u097F])/g, "नहीं")
+    .trim();
 }
 
 export type SafetyResult = {
@@ -378,23 +521,13 @@ export type SafetyResult = {
 };
 
 export function detectRedFlags(input: string): SafetyResult {
-  const text = input
-    .toLowerCase()
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
+  const text = normaliseForSafety(input);
 
   if (!text) return { level: null, emergency: false, hits: [], callToAction: null };
 
   const hits: RedFlagHit[] = [];
   for (const rule of RULES) {
-    const matched = rule.patterns.some((pattern) => {
-      const m = pattern.exec(text);
-      if (!m) return false;
-      return !isNegated(text, m.index, m[0].length);
-    });
-    if (matched) {
+    if (rule.patterns.some((pattern) => matches(rule, pattern, text))) {
       hits.push({
         id: rule.id,
         level: rule.level,

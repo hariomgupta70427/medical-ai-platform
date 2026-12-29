@@ -6,20 +6,25 @@ import { query } from "@/lib/db";
 import { getT } from "@/lib/locale-server";
 import { LibraryList, type SavedArticleRow } from "@/components/library-list";
 import { Badge } from "@/components/ui/badge";
+import { LoadError } from "@/components/load-error";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Your library",
-  description: "Every article you have saved, with its citation ready to copy.",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("meta.libraryTitle"),
+    description: t("meta.libraryDesc"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function LibraryPage() {
   const user = await requireUser("/library");
   const { t } = getT();
 
   let articles: SavedArticleRow[] = [];
+  let loadFailed = false;
   try {
     articles = await query<SavedArticleRow>(
       `SELECT id, source, external_id, title, authors, journal, year, url, abstract, created_at
@@ -30,6 +35,7 @@ export default async function LibraryPage() {
     );
   } catch (err) {
     console.error("library load failed", err instanceof Error ? err.message : err);
+    loadFailed = true;
   }
 
   return (
@@ -44,14 +50,13 @@ export default async function LibraryPage() {
             <div className="max-w-2xl">
               <Badge variant="teal" className="px-3 py-1">
                 <Bookmark className="h-3 w-3" />
-                {articles.length} saved
+                {t("library.savedCount", { count: articles.length })}
               </Badge>
               <h1 className="display mt-4 text-[2.4rem] text-foreground sm:text-[3.2rem]">
-                Your reading.
+                {t("library.title")}
               </h1>
               <p className="mt-3 max-w-lg text-[14px] leading-7 text-muted-foreground">
-                Published abstracts and full citations, kept for when you want to read again or show
-                a clinician. Nothing here is rewritten by a model.
+                {t("library.intro")}
               </p>
             </div>
 
@@ -68,6 +73,7 @@ export default async function LibraryPage() {
       </section>
 
       <section className="container py-8 sm:py-12">
+        {loadFailed ? <LoadError href="/library" /> : null}
         <LibraryList initialArticles={articles} />
       </section>
     </div>

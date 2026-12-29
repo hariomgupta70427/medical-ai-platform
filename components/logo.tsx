@@ -25,9 +25,15 @@ export function BenzeneMark({ className, size = 28 }: { className?: string; size
         <path d="M16 27.2 6.2 21.5" />
         <path d="M6.2 21.5V10.1" />
         <path d="M6.2 10.1 16 4.4" />
-        {/* the break: a single bond-line leaving the ring */}
+        {/* The break: a single bond-line leaving the ring. On hover the
+            second, fainter bond resolves — opacity only, one property, 200ms.
+            It is the whole interaction, and it is the right size for a
+            logo on a health product: you notice it on the second visit. */}
         <path d="M16 4.4V1.6" />
-        <path d="M16 4.4 12.8 2.6" opacity="0.55" />
+        <path
+          d="M16 4.4 12.8 2.6"
+          className="opacity-55 transition-opacity duration-base ease-soft group-hover:opacity-100"
+        />
       </g>
     </svg>
   );
@@ -43,11 +49,13 @@ export function Logo({
   size?: number;
 }) {
   return (
-    <span className={cn("inline-flex items-center gap-2.5 text-primary", className)}>
+    <span className={cn("group inline-flex items-center gap-2.5 text-primary", className)}>
       <BenzeneMark size={size} />
       <span
         className={cn(
-          "font-sans text-[17px] font-semibold tracking-[-0.045em] text-foreground",
+          // leading-tight rather than a fixed height: the wordmark is Latin,
+          // but it sits in a row with Devanagari nav items that need room.
+          "font-sans text-[17px] font-semibold leading-tight tracking-[-0.045em] text-foreground",
           wordmarkClassName
         )}
       >

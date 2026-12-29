@@ -8,7 +8,6 @@ import {
   BookOpen,
   MessageSquare,
   Pill,
-  Plus,
   ShieldAlert,
   Sparkles,
   Stethoscope,
@@ -18,24 +17,21 @@ import { query } from "@/lib/db";
 import { getT } from "@/lib/locale-server";
 import { urgencyLabel, urgencyTone, type Urgency } from "@/lib/triage";
 import { UsageCard } from "@/components/usage-card";
+import { ChatHistoryManager, type ChatSummaryRow } from "@/components/chat-history-manager";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LoadError } from "@/components/load-error";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Dashboard",
-  description: "Your chats, saved reading, medicines and reminders.",
-  robots: { index: false, follow: false },
-};
-
-type ConversationRow = {
-  id: string;
-  title: string;
-  updated_at: string;
-  preview: string | null;
-  message_count: number;
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("dashboard.title"),
+    description: t("meta.dashboardDesc"),
+    robots: { index: false, follow: false },
+  };
+}
 
 type TriageRow = {
   id: string;
@@ -49,13 +45,17 @@ function relativeTime(value: string, locale: string): string {
   if (Number.isNaN(date.getTime())) return "";
   const diff = Date.now() - date.getTime();
   const minutes = Math.round(diff / 60_000);
-  const rtf = new Intl.RelativeTimeFormat(locale === "en" ? "en" : "en", { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   if (Math.abs(minutes) < 60) return rtf.format(-minutes, "minute");
   const hours = Math.round(minutes / 60);
   if (Math.abs(hours) < 24) return rtf.format(-hours, "hour");
   const days = Math.round(hours / 24);
   if (Math.abs(days) < 30) return rtf.format(-days, "day");
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString(locale === "en" ? "en-IN" : `${locale}-IN`, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function parseSymptoms(value: string): string {
@@ -71,19 +71,23 @@ export default async function DashboardPage() {
   const user = await requireUser("/dashboard");
   const { t, locale } = getT();
 
-  let chats: ConversationRow[] = [];
+  let chats: ChatSummaryRow[] = [];
   let triage: TriageRow[] = [];
   const counts = { chats: 0, saved: 0, medicines: 0, checks: 0, reminders: 0 };
 
+  let loadFailed = false;
   try {
     const [chatRows, triageRows, chatCount, savedCount, cabinetCount, triageCount, reminderCount] =
       await Promise.all([
-        query<ConversationRow>(
+        query<ChatSummaryRow>(
+          // Scoped by user_id inside the subqueries too, like the API route:
+          // a conversation id is never treated as proof of ownership.
           `SELECT c.id, c.title, c.updated_at,
                   (SELECT m.content FROM messages m
-                    WHERE m.conversation_id = c.id
+                    WHERE m.conversation_id = c.id AND m.user_id = c.user_id
                     ORDER BY m.created_at DESC LIMIT 1) AS preview,
-                  (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS message_count
+                  (SELECT COUNT(*) FROM messages m2
+                    WHERE m2.conversation_id = c.id AND m2.user_id = c.user_id) AS message_count
              FROM conversations c
             WHERE c.user_id = ?
             ORDER BY c.updated_at DESC
@@ -114,9 +118,10 @@ export default async function DashboardPage() {
     counts.reminders = Number(reminderCount[0]?.count ?? 0);
   } catch (err) {
     console.error("dashboard load failed", err instanceof Error ? err.message : err);
+    loadFailed = true;
   }
 
-  const firstName = (user.name ?? "").trim().split(/\s+/)[0] || "there";
+  const firstName = (user.name ?? "").trim().split(/\s+/)[0] || t("dashboard.fallbackName");
 
   const stats = [
     { label: t("dashboard.chats"), value: counts.chats, href: "/chat", icon: MessageSquare },
@@ -137,7 +142,7 @@ export default async function DashboardPage() {
             <div className="max-w-2xl">
               <p className="eyebrow">{t("dashboard.title")}</p>
               <h1 className="display mt-3 text-[2.4rem] leading-[1.05] text-foreground sm:text-[3.2rem]">
-                {t("dashboard.greeting")}, {firstName}.
+                {t("dashboard.hello", { name: firstName })}
               </h1>
               <p className="mt-3 max-w-lg text-[14px] leading-7 text-muted-foreground">
                 {t("dashboard.subtitle")}
@@ -167,7 +172,7 @@ export default async function DashboardPage() {
                 <Link
                   key={stat.label}
                   href={stat.href}
-                  className="group rounded-2xl border border-border bg-card p-4 shadow-soft transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card sm:p-5"
+                  className="lift press group rounded-2xl border border-border bg-card p-4 shadow-soft transition-[transform,border-color] duration-base ease-soft hover:border-primary/30 sm:p-5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/[0.08] text-primary">
@@ -189,6 +194,7 @@ export default async function DashboardPage() {
       </section>
 
       <section className="container py-8 sm:py-12">
+        {loadFailed ? <LoadError href="/dashboard" /> : null}
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           <div className="min-w-0 space-y-6 lg:col-span-8">
             <div className="rounded-2xl border border-border bg-card shadow-soft">
@@ -196,7 +202,7 @@ export default async function DashboardPage() {
                 <div>
                   <p className="eyebrow">{t("dashboard.recentChats")}</p>
                   <h2 className="mt-1 text-[17px] font-semibold tracking-tight text-foreground">
-                    Pick up where you left off
+                    {t("dashboard.pickUp")}
                   </h2>
                 </div>
                 <Link
@@ -208,48 +214,7 @@ export default async function DashboardPage() {
                 </Link>
               </div>
 
-              {chats.length ? (
-                <ul className="divide-y divide-border/60">
-                  {chats.map((chat) => (
-                    <li key={chat.id}>
-                      <Link
-                        href={`/chat/${chat.id}`}
-                        className="group flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-muted/35"
-                      >
-                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/[0.07] text-primary">
-                          <MessageSquare className="h-3.5 w-3.5" strokeWidth={1.8} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                            <span className="truncate text-[13.5px] font-semibold text-foreground group-hover:text-primary">
-                              {chat.title}
-                            </span>
-                            <span className="text-[10.5px] text-muted-foreground">
-                              {relativeTime(chat.updated_at, locale)}
-                            </span>
-                          </span>
-                          <span className="mt-0.5 line-clamp-1 block text-[12px] leading-5 text-muted-foreground">
-                            {chat.preview?.replace(/[*#]/g, "").slice(0, 160) || "No messages yet."}
-                          </span>
-                        </span>
-                        <span className="mt-1 shrink-0 font-mono text-[10px] text-muted-foreground/70">
-                          {chat.message_count}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="px-5 py-10 text-center">
-                  <p className="text-[13px] text-muted-foreground">{t("dashboard.noChats")}</p>
-                  <Button asChild size="sm" className="mt-4 gap-1.5">
-                    <Link href="/chat">
-                      <Plus className="h-3.5 w-3.5" />
-                      {t("dashboard.startChat")}
-                    </Link>
-                  </Button>
-                </div>
-              )}
+              <ChatHistoryManager initialChats={chats} manageHref="/chats" />
             </div>
 
             <div className="rounded-2xl border border-border bg-card shadow-soft">
@@ -257,7 +222,7 @@ export default async function DashboardPage() {
                 <div>
                   <p className="eyebrow">{t("dashboard.triageHistory")}</p>
                   <h2 className="mt-1 text-[17px] font-semibold tracking-tight text-foreground">
-                    Urgency you were given
+                    {t("dashboard.urgencyGiven")}
                   </h2>
                 </div>
                 <Link
@@ -281,7 +246,7 @@ export default async function DashboardPage() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="line-clamp-1 text-[13px] leading-5 text-foreground/85">
-                            {symptoms || "Symptoms not recorded"}
+                            {symptoms || t("dashboard.noSymptoms")}
                           </p>
                           <p className="mt-0.5 text-[10.5px] text-muted-foreground">
                             {relativeTime(row.created_at, locale)}
@@ -346,7 +311,7 @@ export default async function DashboardPage() {
               </p>
               <p className="mt-1.5 text-[11.5px] leading-5 text-muted-foreground">
                 {counts.reminders
-                  ? `${counts.reminders} scheduled · best-effort while the app is open.`
+                  ? t("dashboard.remindersScheduled", { count: counts.reminders })
                   : t("dashboard.noReminders")}
               </p>
               <Link

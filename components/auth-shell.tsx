@@ -2,26 +2,30 @@ import Link from "next/link";
 import { ArrowLeft, FlaskConical, ShieldCheck, Sparkles } from "lucide-react";
 import { Logo } from "@/components/logo";
 import type { ReactNode } from "react";
+import { getT } from "@/lib/locale-server";
 
 const PROOF = [
   {
     icon: ShieldCheck,
-    title: "Red flags never wait for a model",
-    body: "Fixed rules read every question first. Chest pain, breathing difficulty and stroke signs escalate immediately.",
+    titleKey: "auth.proof1Title",
+    bodyKey: "auth.proof1Body",
   },
   {
     icon: FlaskConical,
-    title: "Real data, named sources",
-    body: "PubChem structures, openFDA labels and Europe PMC abstracts — each answer shows what it used.",
+    titleKey: "auth.proof2Title",
+    bodyKey: "auth.proof2Body",
   },
   {
     icon: Sparkles,
-    title: "No diagnosis, no personal dose",
-    body: "You get general information, an urgency level and next steps. Never a condition label or a prescription.",
+    titleKey: "auth.proof3Title",
+    bodyKey: "auth.proof3Body",
   },
 ];
 
 export function AuthShell({ children }: { children: ReactNode }) {
+  const { t } = getT();
+  const [noteBefore, noteAfter] = t("auth.shellNote").split("{number}");
+
   return (
     <div className="grid min-h-[calc(100vh-4rem)] lg:grid-cols-2">
       <aside className="relative hidden overflow-hidden border-r border-border bg-muted/30 lg:flex lg:flex-col lg:justify-between">
@@ -36,26 +40,25 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
         <div className="relative p-10 xl:p-14">
           <Logo />
-          <p className="eyebrow mt-14">A calmer way to look things up</p>
+          <p className="eyebrow mt-14">{t("auth.shellEyebrow")}</p>
           <h2 className="display mt-3 max-w-md text-[2.6rem] leading-[1.06] text-foreground xl:text-[3rem]">
-            Health information that shows its work.
+            {t("auth.shellTitle")}
           </h2>
           <p className="mt-5 max-w-sm text-[14px] leading-7 text-muted-foreground">
-            One account keeps your conversations, saved reading, medicine list and reminders together
-            — private, exportable, and deletable in one click.
+            {t("auth.shellBody")}
           </p>
 
           <ul className="mt-10 max-w-sm space-y-5">
             {PROOF.map((item) => {
               const Icon = item.icon;
               return (
-                <li key={item.title} className="flex gap-3.5">
+                <li key={item.titleKey} className="flex gap-3.5">
                   <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-primary/15 bg-primary/[0.07] text-primary">
                     <Icon className="h-4 w-4" strokeWidth={1.7} />
                   </span>
                   <div>
-                    <p className="text-[13.5px] font-semibold text-foreground">{item.title}</p>
-                    <p className="mt-1 text-[12.5px] leading-6 text-muted-foreground">{item.body}</p>
+                    <p className="text-[13.5px] font-semibold text-foreground">{t(item.titleKey)}</p>
+                    <p className="mt-1 text-[12.5px] leading-6 text-muted-foreground">{t(item.bodyKey)}</p>
                   </div>
                 </li>
               );
@@ -65,11 +68,11 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
         <div className="relative border-t border-border/70 p-10 xl:p-14">
           <p className="max-w-sm text-[11.5px] leading-5 text-muted-foreground">
-            MediAI is general health information, not a doctor. In an emergency, call{" "}
+            {noteBefore}
             <a href="tel:112" className="font-semibold text-data-emergency hover:underline">
               112
-            </a>{" "}
-            (India) or your local emergency number.
+            </a>
+            {noteAfter}
           </p>
         </div>
       </aside>
@@ -82,7 +85,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Home
+            {t("auth.homeLink")}
           </Link>
         </div>
 
@@ -92,7 +95,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
 
         <div className="hidden px-10 pb-8 lg:block">
           <p className="text-[11px] text-muted-foreground">
-            © {new Date().getFullYear()} MediAI · Built on public medical data.
+            © {new Date().getFullYear()} MediAI · {t("auth.shellFooter")}
           </p>
         </div>
       </div>

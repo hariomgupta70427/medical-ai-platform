@@ -7,11 +7,13 @@ import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Symptom check",
-  description:
-    "A structured symptom check with deterministic red-flag escalation. It gives an urgency level and next steps — never a diagnosis.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("triage.title"),
+    description: t("meta.triageDesc"),
+  };
+}
 
 export default async function TriagePage() {
   const user = await getSessionUser().catch(() => null);

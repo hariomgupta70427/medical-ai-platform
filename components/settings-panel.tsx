@@ -131,14 +131,14 @@ export function SettingsPanel({
       const data = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
       if (!res.ok) {
         setPasswordError(
-          data.code === "BAD_PASSWORD" ? "Your current password is incorrect." : data.error || t("auth.genericError")
+          data.code === "BAD_PASSWORD" ? t("settings.wrongPassword") : data.error || t("auth.genericError")
         );
         return;
       }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordMessage("Password changed. Other devices were signed out.");
+      setPasswordMessage(t("settings.passwordChanged"));
     } catch {
       setPasswordError(t("auth.genericError"));
     } finally {
@@ -151,14 +151,10 @@ export function SettingsPanel({
     if (deleting) return;
     setDeleteError(null);
     if (deleteEmail.trim().toLowerCase() !== email.toLowerCase()) {
-      setDeleteError("That email does not match the account.");
+      setDeleteError(t("settings.emailMismatch"));
       return;
     }
-    if (
-      !window.confirm(
-        "Delete your account and every chat, saved article, medicine and reminder? This cannot be undone."
-      )
-    ) {
+    if (!window.confirm(t("settings.deleteWindow"))) {
       return;
     }
     setDeleting(true);
@@ -194,7 +190,7 @@ export function SettingsPanel({
               <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
                 {t("settings.profile")}
               </h2>
-              <p className="text-[11.5px] text-muted-foreground">How your account is addressed.</p>
+              <p className="text-[11.5px] text-muted-foreground">{t("settings.profileNote")}</p>
             </div>
           </div>
 
@@ -283,11 +279,11 @@ export function SettingsPanel({
                 <KeyRound className="h-4 w-4" strokeWidth={1.8} />
               </span>
               <div>
-                <h2 className="text-[15px] font-semibold tracking-tight text-foreground">Password</h2>
+                <h2 className="text-[15px] font-semibold tracking-tight text-foreground">{t("settings.password")}</h2>
                 <p className="text-[11.5px] text-muted-foreground">
                   {provider === "google"
-                    ? "This account signs in with Google. Set a password to also use email sign-in."
-                    : "Changing it signs out every other device."}
+                    ? t("settings.googleNote")
+                    : t("settings.passwordNote")}
                 </p>
               </div>
             </div>
@@ -299,29 +295,29 @@ export function SettingsPanel({
 
           <form onSubmit={changePassword} className="mt-5 grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="current-password">Current password</Label>
+              <Label htmlFor="current-password">{t("settings.currentPassword")}</Label>
               <Input
                 id="current-password"
                 type="password"
                 value={currentPassword}
                 onChange={(event) => setCurrentPassword(event.target.value)}
                 autoComplete="current-password"
-                placeholder={provider === "google" ? "Not set" : "••••••••"}
+                placeholder={provider === "google" ? t("settings.notSet") : "••••••••"}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-password">New password</Label>
+              <Label htmlFor="new-password">{t("settings.newPassword")}</Label>
               <Input
                 id="new-password"
                 type="password"
                 value={newPassword}
                 onChange={(event) => setNewPassword(event.target.value)}
                 autoComplete="new-password"
-                placeholder="At least 8 characters"
+                placeholder={t("auth.passwordHint")}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-password">Confirm</Label>
+              <Label htmlFor="confirm-password">{t("settings.confirm")}</Label>
               <Input
                 id="confirm-password"
                 type="password"
@@ -334,7 +330,7 @@ export function SettingsPanel({
             <div className="sm:col-span-3 flex flex-wrap items-center gap-3">
               <Button type="submit" variant="outline" disabled={savingPassword} className="gap-2">
                 {savingPassword ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" strokeWidth={1.8} />}
-                Change password
+                {t("settings.changePassword")}
               </Button>
               {passwordMessage ? (
                 <span className="inline-flex items-center gap-1.5 text-[11.5px] text-data-self">
@@ -370,7 +366,7 @@ export function SettingsPanel({
               </a>
             </Button>
             <p className="text-[11px] text-muted-foreground">
-              A single JSON file. Nothing is emailed or shared.
+              {t("settings.exportFile")}
             </p>
           </div>
 
@@ -426,19 +422,19 @@ export function SettingsPanel({
       <aside className="min-w-0 space-y-4 lg:col-span-4">
         <UsageCard />
         <div className="rounded-2xl border border-border bg-muted/30 p-5">
-          <p className="eyebrow">Account</p>
+          <p className="eyebrow">{t("settings.account")}</p>
           <dl className="mt-3 space-y-2.5 text-[12px]">
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Sign-in</dt>
-              <dd className="font-medium text-foreground">{provider === "google" ? "Google" : "Email"}</dd>
+              <dt className="text-muted-foreground">{t("settings.signInMethod")}</dt>
+              <dd className="font-medium text-foreground">{provider === "google" ? "Google" : t("settings.emailMethod")}</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Password hashing</dt>
+              <dt className="text-muted-foreground">{t("settings.hashing")}</dt>
               <dd className="font-mono text-[11px] text-foreground">scrypt</dd>
             </div>
             <div className="flex items-center justify-between gap-3">
-              <dt className="text-muted-foreground">Session</dt>
-              <dd className="font-medium text-foreground">30 days, httpOnly</dd>
+              <dt className="text-muted-foreground">{t("settings.session")}</dt>
+              <dd className="font-medium text-foreground">{t("settings.sessionValue")}</dd>
             </div>
           </dl>
         </div>

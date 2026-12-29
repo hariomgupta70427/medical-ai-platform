@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Source } from "@/lib/types";
 
 function inline(text: string, sources?: Source[]): ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|\[\d+\])/g).filter(Boolean);
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[\d+\])/g).filter(Boolean);
   return parts.map((part, i) => {
     const bold = /^\*\*[^*]+\*\*$/.test(part);
     if (bold) {
@@ -14,6 +14,10 @@ function inline(text: string, sources?: Source[]): ReactNode[] {
           {part.slice(2, -2)}
         </strong>
       );
+    }
+
+    if (/^\*[^*\s][^*]*\*$/.test(part)) {
+      return <em key={i}>{part.slice(1, -1)}</em>;
     }
 
     const cite = /^\[(\d+)\]$/.exec(part);

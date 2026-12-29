@@ -1,7 +1,6 @@
-import { randomUUID } from "node:crypto";
 import { apiError, getClientIp, isSameOrigin, json, readJson, safeText } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
-import { execute, nowIso, query } from "@/lib/db";
+import { ensureConversation, recentTurns, saveMessage, type HistoryTurn } from "@/lib/conversations";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { detectRedFlags, emergencyText } from "@/lib/safety";
 import { runCascade } from "@/lib/ai/cascade";
@@ -16,72 +15,10 @@ export const maxDuration = 60;
 
 type Body = { message?: string; conversationId?: string; locale?: string };
 
-type HistoryRow = { role: string; content: string };
-
 function pickLocale(body: Body, userLocale?: string): Locale {
   if (isLocale(body.locale)) return body.locale;
   if (isLocale(userLocale)) return userLocale;
   return "en";
-}
-
-async function saveMessage(input: {
-  userId: string;
-  conversationId: string;
-  role: "user" | "assistant";
-  content: string;
-  sources?: Source[];
-  provider?: string | null;
-  degraded?: boolean;
-}): Promise<string> {
-  const id = randomUUID();
-  await execute(
-    `INSERT INTO messages
-       (id, conversation_id, user_id, role, content, triage_json, sources_json, provider, degraded, created_at)
-     VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
-    [
-      id,
-      input.conversationId,
-      input.userId,
-      input.role,
-      input.content,
-      input.sources ? JSON.stringify(input.sources) : null,
-      input.provider ?? null,
-      input.degraded ? 1 : 0,
-      nowIso(),
-    ]
-  );
-  return id;
-}
-
-async function ensureConversation(
-  userId: string,
-  conversationId: string | null,
-  title: string,
-  locale: Locale
-): Promise<string> {
-  if (conversationId) {
-    const rows = await query<{ id: string }>(
-      "SELECT id FROM conversations WHERE id = ? AND user_id = ? LIMIT 1",
-      [conversationId, userId]
-    );
-    if (rows.length) {
-      await execute("UPDATE conversations SET updated_at = ? WHERE id = ? AND user_id = ?", [
-        nowIso(),
-        conversationId,
-        userId,
-      ]);
-      return conversationId;
-    }
-  }
-
-  const id = randomUUID();
-  const now = nowIso();
-  await execute(
-    `INSERT INTO conversations (id, user_id, title, locale, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [id, userId, title.slice(0, 80), locale, now, now]
-  );
-  return id;
 }
 
 export async function POST(req: Request) {
@@ -97,18 +34,22 @@ export async function POST(req: Request) {
   const locale = pickLocale(body, user?.locale);
   const who = user ? `user:${user.id}` : `ip:${getClientIp(req)}`;
 
-  const limit = await checkRateLimit(
-    `chat:${who}`,
-    user ? 40 : 10,
-    60 * 60
-  );
-  if (!limit.ok) return apiError(translate(locale, "common.slowDown"), 429, "SLOW_DOWN");
-
-  // Safety runs before retrieval and before any model call.
+  // Safety runs before the rate limit, retrieval and any model call: emergency
+  // guidance costs nothing and must never be answered with "slow down".
   const safety = detectRedFlags(message);
 
+  if (!safety.emergency) {
+    const limit = await checkRateLimit(`chat:${who}`, user ? 40 : 10, 60 * 60);
+    if (!limit.ok) return apiError(translate(locale, "common.slowDown"), 429, "SLOW_DOWN");
+    if (!user) {
+      // Shared ceiling so rotating addresses cannot drain the whole free tier.
+      const global = await checkRateLimit("chat:anon:global", 600, 24 * 60 * 60);
+      if (!global.ok) return apiError(translate(locale, "common.slowDown"), 429, "SLOW_DOWN");
+    }
+  }
+
   let conversationId: string | null = null;
-  let history: HistoryRow[] = [];
+  let history: HistoryTurn[] = [];
 
   if (user) {
     try {
@@ -118,13 +59,7 @@ export async function POST(req: Request) {
         message,
         locale
       );
-      const rows = await query<HistoryRow>(
-        `SELECT role, content FROM messages
-          WHERE conversation_id = ? AND user_id = ?
-          ORDER BY created_at DESC LIMIT 8`,
-        [conversationId, user.id]
-      );
-      history = rows.reverse();
+      history = await recentTurns(user.id, conversationId, 8);
     } catch (err) {
       console.error("chat persistence failed", err instanceof Error ? err.message : err);
       conversationId = null;
@@ -169,6 +104,7 @@ export async function POST(req: Request) {
         body: emergency.body,
         call: emergency.call,
         flags,
+        crisis: safety.hits.some((h) => h.id === "suicidal"),
       } satisfies EmergencyPayload,
     };
 
@@ -186,6 +122,7 @@ export async function POST(req: Request) {
           role: "assistant",
           content: answer,
           sources,
+          emergency: payload.emergency,
         });
       } catch (err) {
         console.error("chat persistence failed", err instanceof Error ? err.message : err);
@@ -205,10 +142,7 @@ export async function POST(req: Request) {
     question: message,
     locale,
     context: retrieval.text,
-    history: history.map((h) => ({
-      role: h.role === "assistant" ? "assistant" : "user",
-      content: h.content,
-    })),
+    history,
   });
 
   const result = await runCascade({

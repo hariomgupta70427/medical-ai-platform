@@ -1,9 +1,17 @@
-import { apiError, isSameOrigin, json } from "@/lib/api";
+import { z } from "zod";
+import { apiError, isSameOrigin, json, readJson } from "@/lib/api";
 import { getSessionUser } from "@/lib/auth";
 import { execute, query } from "@/lib/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Titles are stored sliced to 80 characters when a chat is created, so a rename
+// may not exceed what the rest of the app can hold.
+const PatchSchema = z.object({
+  id: z.string().uuid(),
+  title: z.string().trim().min(1).max(80),
+});
 
 type ConversationRow = {
   id: string;
@@ -37,6 +45,38 @@ export async function GET() {
   } catch (err) {
     console.error("conversations list failed", err instanceof Error ? err.message : err);
     return apiError("Your chats are temporarily unavailable.", 503);
+  }
+}
+
+export async function PATCH(req: Request) {
+  if (!isSameOrigin(req)) return apiError("Invalid origin", 403);
+
+  const user = await getSessionUser();
+  if (!user) return apiError("Sign in to manage your chats.", 401, "AUTH_REQUIRED");
+
+  const parsed = PatchSchema.safeParse(await readJson<unknown>(req));
+  if (!parsed.success) return apiError("That change could not be saved.");
+
+  const body = parsed.data;
+  try {
+    // The id alone is never proof of ownership; every statement carries user_id.
+    const rows = await query<{ id: string }>(
+      "SELECT id FROM conversations WHERE id = ? AND user_id = ? LIMIT 1",
+      [body.id, user.id]
+    );
+    if (!rows[0]) return apiError("Chat not found.", 404);
+
+    // updated_at tracks the last message, not the last rename, so the list stays
+    // ordered by when the conversation actually moved.
+    await execute("UPDATE conversations SET title = ? WHERE id = ? AND user_id = ?", [
+      body.title,
+      body.id,
+      user.id,
+    ]);
+    return json({ updated: true, title: body.title });
+  } catch (err) {
+    console.error("conversation rename failed", err instanceof Error ? err.message : err);
+    return apiError("Could not rename that chat.", 503);
   }
 }
 

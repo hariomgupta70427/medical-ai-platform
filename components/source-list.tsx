@@ -1,13 +1,16 @@
+"use client";
+
 import Link from "next/link";
 import { BookOpen, ExternalLink, FileText, FlaskConical, ShieldAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useI18n } from "@/components/locale-provider";
 import type { Source } from "@/lib/types";
 
 const KIND = {
-  pubchem: { label: "PubChem", icon: FlaskConical },
-  openfda: { label: "openFDA", icon: FileText },
-  europepmc: { label: "Europe PMC", icon: BookOpen },
-  static: { label: "MediAI safety", icon: ShieldAlert },
+  pubchem: { labelKey: "PubChem", icon: FlaskConical },
+  openfda: { labelKey: "openFDA", icon: FileText },
+  europepmc: { labelKey: "Europe PMC", icon: BookOpen },
+  static: { labelKey: "source.safety", icon: ShieldAlert },
 } as const;
 
 export function SourceList({
@@ -19,6 +22,7 @@ export function SourceList({
   className?: string;
   compact?: boolean;
 }) {
+  const { t } = useI18n();
   if (!sources.length) return null;
 
   if (compact) {
@@ -37,7 +41,7 @@ export function SourceList({
               title={source.title}
             >
               <Icon className="h-3 w-3 shrink-0 text-primary/70" strokeWidth={1.8} />
-              <span className="truncate">{meta.label}</span>
+              <span className="truncate">{t(meta.labelKey)}</span>
               <span className="text-border">·</span>
               <span className="max-w-[160px] truncate">{source.title}</span>
             </a>
@@ -66,7 +70,7 @@ export function SourceList({
             </span>
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-                {meta.label}
+                {t(meta.labelKey)}
                 <span className="text-border">·</span>
                 <span className="normal-case tracking-normal">[{source.id}]</span>
               </span>

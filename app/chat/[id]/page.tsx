@@ -3,14 +3,15 @@ import { notFound, redirect } from "next/navigation";
 import { ChatShell, type ChatMessage } from "@/components/chat-shell";
 import { getSessionUser } from "@/lib/auth";
 import { query } from "@/lib/db";
-import type { Source } from "@/lib/types";
+import { getT } from "@/lib/locale-server";
+import type { EmergencyPayload, Source } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Your chat",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return { title: t("meta.yourChat"), robots: { index: false, follow: false } };
+}
 
 type ConversationRow = { id: string; title: string; created_at: string };
 
@@ -19,6 +20,7 @@ type MessageRow = {
   role: string;
   content: string;
   sources_json: string | null;
+  triage_json: string | null;
   degraded: number;
 };
 
@@ -29,6 +31,16 @@ function parseSources(value: string | null): Source[] {
     return Array.isArray(parsed) ? (parsed as Source[]) : [];
   } catch {
     return [];
+  }
+}
+
+function parseEmergency(value: string | null): EmergencyPayload | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value) as EmergencyPayload;
+    return parsed && Array.isArray(parsed.flags) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
@@ -47,7 +59,7 @@ export default async function ChatDetailPage({ params }: { params: { id: string 
     conversation = found[0];
     if (conversation) {
       rows = await query<MessageRow>(
-        `SELECT id, role, content, sources_json, degraded
+        `SELECT id, role, content, sources_json, triage_json, degraded
            FROM messages
           WHERE conversation_id = ? AND user_id = ?
           ORDER BY created_at ASC`,
@@ -66,6 +78,7 @@ export default async function ChatDetailPage({ params }: { params: { id: string 
     content: row.content,
     sources: parseSources(row.sources_json),
     degraded: Boolean(row.degraded),
+    emergency: parseEmergency(row.triage_json),
   }));
 
   return (
@@ -74,6 +87,7 @@ export default async function ChatDetailPage({ params }: { params: { id: string 
         user={{ id: user.id, name: user.name }}
         initialMessages={initialMessages}
         initialConversationId={conversation.id}
+        initialTitle={conversation.title}
       />
     </div>
   );

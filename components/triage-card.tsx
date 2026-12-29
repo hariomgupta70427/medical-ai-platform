@@ -15,7 +15,7 @@ import {
   type TriageResult,
   type Urgency,
 } from "@/lib/triage";
-import type { Locale } from "@/lib/i18n";
+import { translate, type Locale } from "@/lib/i18n";
 
 export type TriageEnrichment = {
   context: string;
@@ -44,9 +44,9 @@ const URGENCY_WASH: Record<Urgency, string> = {
   emergency: "bg-data-emergency/[0.06]",
 };
 
-function SeverityMeter({ severity }: { severity: number }) {
+function SeverityMeter({ severity, label }: { severity: number; label: string }) {
   return (
-    <div className="flex items-center gap-1" aria-label={`Severity ${severity} of 10`}>
+    <div className="flex items-center gap-1" aria-label={label}>
       {Array.from({ length: 10 }).map((_, i) => (
         <span
           key={i}
@@ -79,6 +79,7 @@ export function TriageCard({
   className?: string;
   compact?: boolean;
 }) {
+  const t = (key: string, vars?: Record<string, string | number>) => translate(locale, key, vars);
   const tone = urgencyTone(result.urgency);
   const Icon = URGENCY_ICON[result.urgency];
   const label = urgencyLabel(result.urgency, locale);
@@ -113,14 +114,14 @@ export function TriageCard({
             </span>
             <div>
               <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                {locale === "hi" ? "लक्षण आकलन" : locale === "hi-Latn" ? "Symptom assessment" : "Symptom assessment"}
+                {t("chat.triageCard")}
               </p>
               <h2 className="text-lg font-semibold tracking-tight">{label}</h2>
             </div>
           </div>
           <Badge variant={tone} className="px-3 py-1 text-[11px]">
             <Activity className="h-3 w-3" />
-            {locale === "hi" ? "निदान नहीं" : locale === "hi-Latn" ? "Diagnosis nahi" : "Not a diagnosis"}
+            {t("common.notDiagnosis")}
           </Badge>
         </div>
 
@@ -131,7 +132,10 @@ export function TriageCard({
           </span>
           <span className="inline-flex items-center gap-2">
             <span className="font-medium text-foreground/80">{result.severity}/10</span>
-            <SeverityMeter severity={result.severity} />
+            <SeverityMeter
+              severity={result.severity}
+              label={t("triage.severityOf", { value: result.severity })}
+            />
           </span>
         </div>
       </header>
@@ -141,26 +145,27 @@ export function TriageCard({
           <div className="rounded-xl border border-data-emergency/30 bg-data-emergency/[0.07] p-4">
             <p className="flex items-center gap-2 text-[13px] font-semibold text-data-emergency">
               <ShieldAlert className="h-4 w-4" strokeWidth={1.9} />
-              {locale === "hi"
-                ? "अभी आपातकालीन देखभाल लें"
-                : locale === "hi-Latn"
-                  ? "Abhi emergency care lo"
-                  : "Seek emergency care now"}
+              {t("triage.emergencyTitle")}
             </p>
             <p className="mt-1.5 text-[13px] leading-6 text-foreground/80">
-              {locale === "hi"
-                ? "आपके लक्षणों में तत्काल जाँच के संकेत हैं। अभी 112 पर कॉल करें या नज़दीकी आपातकालीन विभाग जाएँ।"
-                : locale === "hi-Latn"
-                  ? "Aapke symptoms mein turant jaanch ke signs hain. Abhi 112 par call karo ya nazdeeki emergency department jao."
-                  : "Your symptoms include signs that need urgent assessment. Call 112 or go to the nearest emergency department now."}
+              {t("triage.emergencyBody")}
             </p>
             <a
               href="tel:112"
-              className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+              className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 dark:text-neutral-950"
             >
               <Phone className="h-3.5 w-3.5" strokeWidth={1.9} />
               112
             </a>
+            {result.redFlags.some((flag) => flag.id === "suicidal") ? (
+              <a
+                href="tel:14416"
+                className="ml-2 mt-3 inline-flex h-9 items-center gap-2 rounded-full border border-data-emergency/40 px-4 text-[13px] font-medium text-data-emergency"
+              >
+                <Phone className="h-3.5 w-3.5" strokeWidth={1.9} />
+                {t("emergency.mentalHealth")}
+              </a>
+            ) : null}
           </div>
         ) : null}
 
@@ -169,7 +174,7 @@ export function TriageCard({
         {result.redFlags.length ? (
           <div>
             <p className="eyebrow">
-              {locale === "hi" ? "देखे गए खतरे के संकेत" : locale === "hi-Latn" ? "Red flags noticed" : "Red flags noticed"}
+              {t("triage.redFlags")}
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {result.redFlags.map((flag) => (
@@ -184,14 +189,14 @@ export function TriageCard({
         <div className="grid gap-5 sm:grid-cols-2">
           <div>
             <p className="eyebrow">
-              {locale === "hi" ? "सामान्य जानकारी" : locale === "hi-Latn" ? "General info" : "In general"}
+              {t("triage.inGeneral")}
             </p>
             <p className="mt-2 text-[13.5px] leading-6 text-foreground/80">{context}</p>
           </div>
 
           <div>
             <p className="eyebrow">
-              {locale === "hi" ? "इन पर ध्यान दें" : locale === "hi-Latn" ? "In par dhyan do" : "Watch for"}
+              {t("triage.watchFor")}
             </p>
             <ul className="mt-2 space-y-1.5">
               {(watchFor.length ? watchFor : result.nextSteps).slice(0, 5).map((item, i) => (
@@ -207,7 +212,7 @@ export function TriageCard({
         {!compact ? (
           <div className="rounded-xl border border-border/80 bg-muted/35 p-4">
             <p className="eyebrow">
-              {locale === "hi" ? "आगे क्या करें" : locale === "hi-Latn" ? "Aage kya karo" : "What to do next"}
+              {t("triage.nextSteps")}
             </p>
             <ol className="mt-2 space-y-2">
               {result.nextSteps.map((step, i) => (

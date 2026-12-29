@@ -148,7 +148,7 @@ export function AuthForm({
           <div className="my-5 flex items-center gap-3">
             <span className="h-px flex-1 bg-border" />
             <span className="text-[10.5px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
-              or
+              {t("auth.or")}
             </span>
             <span className="h-px flex-1 bg-border" />
           </div>
@@ -228,7 +228,7 @@ export function AuthForm({
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
               className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               {showPassword ? (

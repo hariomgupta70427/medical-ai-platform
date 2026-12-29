@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import {
@@ -15,7 +16,13 @@ import { getDrugDetail } from "@/lib/pubchem";
 import { getAdverseReactions, getLabel, getRecalls } from "@/lib/openfda";
 import { MoleculeViewer } from "@/components/molecule-viewer";
 import { DrugSearch } from "@/components/drug-search";
+import { AnalogExplorer } from "@/components/analog-explorer";
+import { DrugLikeness } from "@/components/drug-likeness";
+import { resolveMedicine } from "@/lib/medicines";
+import { getChemT } from "@/lib/chem-copy";
+import { formatNumber } from "@/lib/chem-rules";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const revalidate = 3_600;
 
@@ -31,9 +38,10 @@ function decodeName(value: string): string {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const name = decodeName(params.name);
+  const { t } = getT();
   return {
-    title: `${name} — drug record`,
-    description: `PubChem properties, 3D structure and US FDA label sections for ${name}. General information, not a diagnosis.`,
+    title: t("meta.drugTitle", { name }),
+    description: t("meta.drugDesc", { name }),
   };
 }
 
@@ -96,16 +104,40 @@ function LabelSection({
   );
 }
 
+/** PubChem's number, formatted — null stays null, never a placeholder value. */
+function num(value: number | null | undefined, decimals: number, unit = ""): string | null {
+  return value === null || value === undefined ? null : `${formatNumber(value, decimals)}${unit}`;
+}
+
+/** "Class I" is the most serious; matched exactly so II and III are not. */
+function recallTone(classification: string | null): "danger" | "urgent" | "warning" {
+  const level = classification?.trim().toUpperCase();
+  if (level === "CLASS I") return "danger";
+  if (level === "CLASS II") return "urgent";
+  return "warning";
+}
+
 export default async function DrugDetailPage({ params }: { params: Params }) {
   const name = decodeName(params.name);
   const { t } = getT();
+  // Chemistry copy falls back to English until the keys land in lib/i18n.ts.
+  const { t: ct } = getChemT();
 
-  const [drug, label, recalls, adverse] = await Promise.all([
-    getDrugDetail(name),
-    getLabel(name),
-    getRecalls(name),
-    getAdverseReactions(name),
+  // Indian brand names and "paracetamol" are unknown to US sources.
+  const resolved = resolveMedicine(name);
+  const lookup = resolved.ingredients[0]?.lookup ?? name;
+
+  // null/[] means "no record"; "unavailable" means we could not ask.
+  const down = "unavailable" as const;
+  const [drug, labelResult, recallResult, adverseResult] = await Promise.all([
+    getDrugDetail(lookup),
+    getLabel(lookup).catch(() => down),
+    getRecalls(lookup).catch(() => down),
+    getAdverseReactions(lookup).catch(() => down),
   ]);
+  const label = labelResult === down ? null : labelResult;
+  const recalls = recallResult === down ? [] : recallResult;
+  const adverse = adverseResult === down ? [] : adverseResult;
 
   if (!drug) {
     return (
@@ -134,7 +166,10 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
     );
   }
 
-  const labelName = label?.brandName ?? label?.genericName ?? drug.title;
+  // PubChem titles can read like "Ibuprofen, (+-)-"; prefer the plain salt name.
+  const title = resolved.ingredients[0]?.name ?? drug.title;
+  const labelName = label?.brandName ?? label?.genericName ?? title;
+  const props = drug.properties;
   const maxAdverse = adverse.reduce((max, item) => Math.max(max, item.count), 0);
 
   return (
@@ -147,7 +182,7 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
               <ArrowLeft className="h-3.5 w-3.5" /> {t("drugs.title")}
             </Link>
             <span className="text-border">/</span>
-            <span className="truncate">{drug.title}</span>
+            <span className="truncate">{title}</span>
           </div>
 
           <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
@@ -157,10 +192,10 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                   <FlaskConical className="h-3 w-3" /> PubChem CID {drug.cid}
                 </Badge>
                 {drug.formula ? <Badge variant="outline">{drug.formula}</Badge> : null}
-                {label ? <Badge variant="secondary">US FDA label</Badge> : null}
+                {label ? <Badge variant="secondary">{t("drugs.label")}</Badge> : null}
               </div>
               <h1 className="display mt-4 break-words text-[2.4rem] text-foreground sm:text-[3.4rem]">
-                {drug.title}
+                {title}
               </h1>
               {drug.iupac ? (
                 <p className="mt-2 max-w-2xl font-mono text-[11.5px] leading-5 text-muted-foreground">
@@ -176,16 +211,16 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 rel="noreferrer noopener"
                 className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12.5px] font-medium text-foreground transition-colors hover:border-primary/40"
               >
-                Open in PubChem <ExternalLink className="h-3.5 w-3.5" />
+                {t("drugs.openPubchem")} <ExternalLink className="h-3.5 w-3.5" />
               </a>
               {label ? (
                 <a
-                  href={`https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=${encodeURIComponent(name)}`}
+                  href={`https://dailymed.nlm.nih.gov/dailymed/search.cfm?query=${encodeURIComponent(lookup)}`}
                   target="_blank"
                   rel="noreferrer noopener"
                   className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border bg-card px-4 text-[12.5px] font-medium text-foreground transition-colors hover:border-primary/40"
                 >
-                  Full label <ExternalLink className="h-3.5 w-3.5" />
+                  {t("drugs.fullLabel")} <ExternalLink className="h-3.5 w-3.5" />
                 </a>
               ) : null}
             </div>
@@ -197,6 +232,27 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-8">
           {/* Left column */}
           <div className="min-w-0 space-y-6 lg:col-span-8">
+            {resolved.kind === "brand" ? (
+              <div className="rounded-2xl border border-data-doctor/30 bg-data-doctor/[0.07] p-4 text-[13px] leading-6">
+                <p>
+                  <span className="font-semibold">{name}</span> {t("brand.isA")}{" "}
+                  {resolved.ingredients.map((item, i) => (
+                    <span key={item.id}>
+                      {i > 0 ? " + " : ""}
+                      <Link href={`/drugs/${encodeURIComponent(item.lookup)}`} className="font-medium text-primary hover:underline">
+                        {item.name}
+                      </Link>
+                    </span>
+                  ))}
+                  .
+                </p>
+                <p className="text-[11.5px] text-muted-foreground">
+                  {resolved.variantUnknown ? `${t("medcheck.variant")} ` : ""}
+                  {t("medcheck.verifyPack")}
+                </p>
+              </div>
+            ) : null}
+
             {/* Structure */}
             <section className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-5 py-3.5">
@@ -210,8 +266,11 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 </div>
                 <span className="font-mono text-[10.5px] text-muted-foreground/80">
                   {drug.molecule3d
-                    ? `${drug.molecule3d.atoms.length} atoms · ${drug.molecule3d.bonds.length} bonds`
-                    : "2D record"}
+                    ? t("drugs.atomsBonds", {
+                        atoms: drug.molecule3d.atoms.length,
+                        bonds: drug.molecule3d.bonds.length,
+                      })
+                    : t("drugs.record2d")}
                 </span>
               </div>
 
@@ -221,14 +280,9 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                     atoms={drug.molecule3d?.atoms}
                     bonds={drug.molecule3d?.bonds}
                     image2d={drug.image2d}
-                    label={drug.title}
+                    label={title}
                     className="h-full w-full"
                   />
-                  {drug.molecule3d ? (
-                    <span className="pointer-events-none absolute bottom-3 left-4 font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground/70">
-                      {t("drugs.drag")}
-                    </span>
-                  ) : null}
                 </div>
 
                 <div className="flex flex-col justify-center gap-4 p-5">
@@ -236,19 +290,20 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={drug.image2d}
-                      alt={`${drug.title} 2D structure from PubChem`}
-                      className="mx-auto h-32 w-full object-contain dark:invert dark:hue-rotate-180"
+                      alt={t("drugs.alt2d", { name: title })}
+                      className="mx-auto h-32 w-full rounded-lg bg-white object-contain"
                       loading="lazy"
                       referrerPolicy="no-referrer"
                     />
                     <p className="mt-2 text-center text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
-                      PubChem 2D
+                      {t("drugs.pubchem2d")}
+
                     </p>
                   </div>
                   <p className="text-[11.5px] leading-5 text-muted-foreground">
                     {drug.molecule3d
-                      ? "Coordinates parsed from PubChem's live 3D SDF record. Drag to rotate; scroll to zoom."
-                      : "PubChem has no 3D conformer for this record, so the official 2D depiction is shown instead."}
+                      ? t("drugs.coords3d")
+                      : t("drugs.no3d")}
                   </p>
                 </div>
               </div>
@@ -265,15 +320,16 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 </div>
                 {label?.effectiveTime ? (
                   <span className="text-[11px] text-muted-foreground">
-                    Label effective {label.effectiveTime.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3")}
+                    {t("drugs.labelEffective", {
+                      date: label.effectiveTime.replace(/(\d{4})(\d{2})(\d{2})/, "$1-$2-$3"),
+                    })}
                   </span>
                 ) : null}
               </div>
 
               <p className="flex items-start gap-2 rounded-xl border border-data-doctor/25 bg-data-doctor/[0.06] px-3.5 py-2.5 text-[11.5px] leading-5 text-foreground/80">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-data-doctor" />
-                {t("drugs.labelNote")} Always follow the advice of your own doctor or
-                pharmacist.
+                {t("drugs.labelNote")} {t("drugs.followDoctor")}
               </p>
 
               {label ? (
@@ -300,7 +356,7 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 </div>
               ) : (
                 <p className="rounded-2xl border border-border bg-card px-5 py-6 text-[13px] leading-6 text-muted-foreground">
-                  {t("drugs.noLabel")}
+                  {labelResult === down ? t("common.unavailable") : t("drugs.noLabel")}
                 </p>
               )}
             </section>
@@ -309,7 +365,7 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
             <section className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-[17px] font-semibold tracking-tight">{t("drugs.recalls")}</h2>
-                <Badge variant="outline">openFDA enforcement</Badge>
+                <Badge variant="outline">{t("drugs.enforcement")}</Badge>
               </div>
               {recalls.length ? (
                 <ul className="mt-4 space-y-3">
@@ -319,16 +375,8 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                       className="rounded-xl border border-border/80 bg-background/50 p-4"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant={
-                            recall.classification?.toLowerCase().includes("i")
-                              ? "danger"
-                              : recall.classification?.toLowerCase().includes("ii")
-                                ? "urgent"
-                                : "warning"
-                          }
-                        >
-                          {t("drugs.recallClass")} {recall.classification ?? "—"}
+                        <Badge variant={recallTone(recall.classification)}>
+                          {recall.classification ?? `${t("drugs.recallClass")} —`}
                         </Badge>
                         {recall.reportDate ? (
                           <span className="text-[11px] text-muted-foreground">
@@ -337,7 +385,7 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                         ) : null}
                       </div>
                       <p className="mt-2 text-[13px] font-medium leading-5 text-foreground">
-                        {recall.productDescription ?? drug.title}
+                        {recall.productDescription ?? title}
                       </p>
                       {recall.reason ? (
                         <p className="mt-1 text-[12px] leading-5 text-muted-foreground">
@@ -353,7 +401,9 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-[12.5px] text-muted-foreground">{t("drugs.noRecalls")}</p>
+                <p className="mt-3 text-[12.5px] text-muted-foreground">
+                  {recallResult === down ? t("common.unavailable") : t("drugs.noRecalls")}
+                </p>
               )}
             </section>
 
@@ -386,14 +436,31 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 </ul>
               ) : (
                 <p className="mt-3 text-[12.5px] text-muted-foreground">
-                  No adverse-event report counts were returned for this name.
+                  {adverseResult === down ? t("common.unavailable") : t("drugs.noAdverse")}
                 </p>
               )}
               <p className="mt-4 border-t border-border/70 pt-3 text-[11px] leading-5 text-muted-foreground">
-                FAERS counts are spontaneous reports. They show what was reported, not what
-                the medicine caused.
+                {t("drugs.faersNote")}
               </p>
             </section>
+
+            {props ? <DrugLikeness properties={props} /> : null}
+
+            <Suspense
+              fallback={
+                <Skeleton
+                  className="h-64 rounded-2xl border border-border bg-card"
+                  aria-label={t("common.loading")}
+                />
+              }
+            >
+              <AnalogExplorer
+                cid={drug.cid}
+                name={title}
+                parent={props}
+                retryHref={`/drugs/${encodeURIComponent(name)}`}
+              />
+            </Suspense>
           </div>
 
           {/* Right column */}
@@ -406,6 +473,11 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
                 <Property label={t("drugs.weight")} value={drug.weight ? `${drug.weight} g/mol` : null} />
                 <Property label={t("drugs.exactMass")} value={drug.exactMass} />
                 <Property label={t("drugs.xlogp")} value={drug.xlogp} />
+                <Property label={ct("analog.prop.tpsa")} value={num(props?.tpsa, 1, " Å²")} />
+                <Property label={ct("analog.prop.hbd")} value={num(props?.hBondDonors, 0)} />
+                <Property label={ct("analog.prop.hba")} value={num(props?.hBondAcceptors, 0)} />
+                <Property label={ct("analog.prop.rotatable")} value={num(props?.rotatableBonds, 0)} />
+                <Property label={ct("analog.prop.complexity")} value={num(props?.complexity, 0)} />
                 <Property label={t("drugs.heavyAtoms")} value={drug.heavyAtoms} />
                 <Property label={t("drugs.inchikey")} value={drug.inchikey} mono />
                 <Property label={t("drugs.smiles")} value={drug.smiles} mono />
@@ -414,7 +486,7 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
 
               {drug.synonyms.length ? (
                 <div className="mt-5 border-t border-border/70 pt-4">
-                  <p className="eyebrow">Also known as</p>
+                  <p className="eyebrow">{t("drugs.alsoKnown")}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {drug.synonyms.slice(0, 10).map((synonym) => (
                       <span
@@ -429,15 +501,20 @@ export default async function DrugDetailPage({ params }: { params: Params }) {
               ) : null}
 
               <div className="mt-5 border-t border-border/70 pt-4">
+                <Link
+                  href={`/compare?a=${encodeURIComponent(title)}`}
+                  className="mb-3 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline"
+                >
+                  {t("compare.title")} <ArrowUpRight className="h-3.5 w-3.5" />
+                </Link>
                 <p className="text-[11px] leading-5 text-muted-foreground">
-                  {t("drugs.source")}. This page is general information, not a diagnosis
-                  or a prescription.
+                  {t("drugs.source")}. {t("drugs.pageNote")}
                 </p>
                 <Link
-                  href={`/chat?q=${encodeURIComponent(`Tell me about ${drug.title}`)}`}
+                  href={`/chat?q=${encodeURIComponent(t("drugs.askPrompt", { name: title }))}`}
                   className="mt-3 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline"
                 >
-                  Ask about this medicine <ArrowUpRight className="h-3.5 w-3.5" />
+                  {t("drugs.askAbout")} <ArrowUpRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
             </div>

@@ -22,10 +22,10 @@ function apply(theme: Theme) {
   root.classList.toggle("dark", dark);
 }
 
-const OPTIONS: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+const OPTIONS: { value: Theme; labelKey: string; icon: typeof Sun }[] = [
+  { value: "light", labelKey: "theme.light", icon: Sun },
+  { value: "dark", labelKey: "theme.dark", icon: Moon },
+  { value: "system", labelKey: "theme.system", icon: Monitor },
 ];
 
 export function ThemeToggle() {
@@ -83,7 +83,7 @@ export function ThemeToggle() {
               className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-none data-[highlighted]:bg-muted"
             >
               <o.icon className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-              <span className="flex-1">{o.label}</span>
+              <span className="flex-1">{t(o.labelKey)}</span>
               {theme === o.value && <Check className="h-3.5 w-3.5 text-primary" />}
             </DropdownMenu.Item>
           ))}

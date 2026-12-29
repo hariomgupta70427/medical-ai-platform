@@ -8,10 +8,13 @@ import { safeNext } from "@/lib/safe-next";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Sign in",
-  description: "Sign in to keep your chats, saved articles, medicine cabinet and reminders in sync.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("auth.signIn"),
+    description: t("meta.loginDesc"),
+  };
+}
 
 export default async function LoginPage({
   searchParams,

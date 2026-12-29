@@ -21,96 +21,89 @@ import { getT } from "@/lib/locale-server";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-export const metadata: Metadata = {
-  title: "How MediAI stays honest",
-  description:
-    "MediAI's safety model: deterministic red-flag escalation, cited answers, no diagnosis, no personal dosing, and a degraded fallback instead of an error.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("safety.title"),
+    description: t("meta.safetyDesc"),
+  };
+}
 
 const PRINCIPLES = [
   {
     icon: ShieldX,
-    title: "It is not a diagnosis",
-    body: "MediAI never tells you that you have a condition. It gives general health information, an urgency level and next steps. A clinician who can examine you makes the diagnosis.",
+    titleKey: "safety.p1Title",
+    bodyKey: "safety.p1Body",
   },
   {
     icon: FileCheck2,
-    title: "Sourced, or clearly labelled",
-    body: "Drug facts come from PubChem and openFDA labels. Reading comes from Europe PMC. When a model writes an answer, it is told what those sources say and cites them inline.",
+    titleKey: "safety.p2Title",
+    bodyKey: "safety.p2Body",
   },
   {
     icon: Scale,
-    title: "No personal doses",
-    body: "We do not calculate a dose for you. What appears about a medicine is the general label text, or what you recorded yourself in your cabinet.",
+    titleKey: "safety.p3Title",
+    bodyKey: "safety.p3Body",
   },
   {
     icon: ShieldCheck,
-    title: "Red flags never wait for a model",
-    body: "A fixed, deterministic detector reads every question and symptom check before any AI call. Chest pain, breathing difficulty, stroke signs and self-harm language escalate immediately.",
+    titleKey: "safety.p4Title",
+    bodyKey: "safety.p4Body",
   },
 ];
 
 const FLOW = [
   {
     step: "01",
-    title: "Your words are checked first",
-    body: "A rule-based red-flag detector runs on the raw text. It does not depend on a model, a network call, or a provider being available.",
+    titleKey: "safety.f1Title",
+    bodyKey: "safety.f1Body",
     icon: ShieldCheck,
   },
   {
     step: "02",
-    title: "Real sources are retrieved",
-    body: "PubChem for compounds, openFDA for label sections and recalls, Europe PMC for published abstracts. Retrieval happens before generation.",
+    titleKey: "safety.f2Title",
+    bodyKey: "safety.f2Body",
     icon: Database,
   },
   {
     step: "03",
-    title: "The model is constrained",
-    body: "The prompt includes the retrieved passages and strict instructions: cite what you used, do not diagnose, do not give a personal dose, never lower an urgency level.",
+    titleKey: "safety.f3Title",
+    bodyKey: "safety.f3Body",
     icon: BrainCircuit,
   },
   {
     step: "04",
-    title: "If AI is unavailable, you still get an answer",
-    body: "The multi-provider cascade has one shared deadline. When every leg is busy, MediAI shows a sourced, clearly-labelled general answer instead of an error page.",
+    titleKey: "safety.f4Title",
+    bodyKey: "safety.f4Body",
     icon: Sparkles,
   },
 ];
 
-const RED_FLAGS = [
-  "Chest pain or pressure, especially spreading to the arm, jaw or back",
-  "Severe difficulty breathing, or blue lips",
-  "Face drooping, arm weakness, slurred speech — stroke signs",
-  "Sudden worst-ever headache, or a seizure",
-  "Heavy bleeding that will not stop",
-  "A stiff neck with fever and rash",
-  "Thoughts of harming yourself or someone else",
-  "A baby who is floppy, not feeding, or has a high fever",
-];
+const RED_FLAG_KEYS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `safety.flag${n}`);
 
 const SOURCES = [
   {
     name: "PubChem (NIH)",
     href: "https://pubchem.ncbi.nlm.nih.gov/",
-    body: "Compound identity, names, molecular formula, 2D and 3D structures, and safety summaries.",
+    bodyKey: "safety.sourcePubchem",
     icon: FlaskConical,
   },
   {
     name: "openFDA",
     href: "https://open.fda.gov/",
-    body: "Official US drug label sections, boxed warnings, contraindications, interactions and recalls.",
+    bodyKey: "safety.sourceOpenfda",
     icon: FileCheck2,
   },
   {
     name: "Europe PMC",
     href: "https://europepmc.org/",
-    body: "Open-access biomedical literature, citation metadata and published abstracts.",
+    bodyKey: "safety.sourceEpmc",
     icon: BookOpen,
   },
   {
     name: "MedlinePlus",
     href: "https://medlineplus.gov/",
-    body: "Plain-language reference material used to keep general explanations grounded.",
+    bodyKey: "safety.sourceMedline",
     icon: HeartPulse,
   },
 ];
@@ -133,14 +126,15 @@ export default function SafetyPage() {
           <div className="max-w-3xl">
             <Badge variant="teal" className="px-3 py-1">
               <ShieldCheck className="h-3 w-3" />
-              Safety model
+              {t("safety.badge")}
+
             </Badge>
             <h1 className="display mt-5 text-[2.6rem] leading-[1.04] text-foreground sm:text-[3.6rem]">
-              How MediAI stays honest.
+              {t("safety.title")}
+
             </h1>
             <p className="mt-5 max-w-2xl text-[15px] leading-7 text-muted-foreground">
-              A health product earns trust by being clear about what it cannot do. These are the rules
-              the product is built on — not marketing claims, but constraints in the code.
+              {t("safety.intro")}
             </p>
           </div>
 
@@ -153,7 +147,7 @@ export default function SafetyPage() {
             </Button>
             <Button asChild variant="outline" className="gap-2">
               <Link href="/about">
-                Why this exists
+                {t("safety.why")}
                 <ArrowRight className="h-4 w-4" strokeWidth={1.8} />
               </Link>
             </Button>
@@ -167,16 +161,16 @@ export default function SafetyPage() {
             const Icon = item.icon;
             return (
               <article
-                key={item.title}
+                key={item.titleKey}
                 className="rounded-2xl border border-border bg-card p-6 shadow-soft"
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/[0.08] text-primary">
                   <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} />
                 </span>
                 <h2 className="mt-4 text-[16px] font-semibold tracking-tight text-foreground">
-                  {item.title}
+                  {t(item.titleKey)}
                 </h2>
-                <p className="mt-2 text-[13px] leading-6 text-muted-foreground">{item.body}</p>
+                <p className="mt-2 text-[13px] leading-6 text-muted-foreground">{t(item.bodyKey)}</p>
               </article>
             );
           })}
@@ -186,9 +180,9 @@ export default function SafetyPage() {
       <section className="border-y border-border bg-muted/25">
         <div className="container py-12 sm:py-16">
           <div className="max-w-2xl">
-            <p className="eyebrow">What happens when you ask</p>
+            <p className="eyebrow">{t("safety.flowEyebrow")}</p>
             <h2 className="display mt-3 text-[2rem] leading-tight text-foreground sm:text-[2.5rem]">
-              Rules, then sources, then a constrained model.
+              {t("safety.flowTitle")}
             </h2>
           </div>
 
@@ -204,9 +198,9 @@ export default function SafetyPage() {
                     <Icon className="h-4 w-4 text-muted-foreground/70" strokeWidth={1.7} />
                   </div>
                   <h3 className="mt-3 text-[14px] font-semibold leading-5 text-foreground">
-                    {item.title}
+                    {t(item.titleKey)}
                   </h3>
-                  <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{item.body}</p>
+                  <p className="mt-1.5 text-[12px] leading-5 text-muted-foreground">{t(item.bodyKey)}</p>
                 </li>
               );
             })}
@@ -222,22 +216,21 @@ export default function SafetyPage() {
                 <AlertTriangle className="h-4 w-4" strokeWidth={1.9} />
               </span>
               <h2 className="text-[19px] font-semibold tracking-tight text-foreground">
-                Red flags that always escalate
+                {t("safety.redFlagsTitle")}
               </h2>
             </div>
             <p className="mt-3 max-w-xl text-[13px] leading-6 text-muted-foreground">
-              If any of these appear, MediAI stops the normal flow and shows emergency guidance. It
-              does not wait for an AI provider, and no model is allowed to soften the result.
+              {t("safety.redFlagsBody")}
             </p>
 
             <ul className="mt-5 grid gap-2 sm:grid-cols-2">
-              {RED_FLAGS.map((flag) => (
+              {RED_FLAG_KEYS.map((key) => (
                 <li
-                  key={flag}
+                  key={key}
                   className="flex items-start gap-2.5 rounded-xl border border-data-emergency/15 bg-data-emergency/[0.04] px-3.5 py-2.5 text-[12px] leading-5 text-foreground/85"
                 >
                   <span aria-hidden className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-data-emergency" />
-                  {flag}
+                  {t(key)}
                 </li>
               ))}
             </ul>
@@ -247,11 +240,11 @@ export default function SafetyPage() {
             <div className="rounded-2xl border border-data-emergency/25 bg-data-emergency/[0.05] p-5">
               <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
                 <Phone className="h-4 w-4 text-data-emergency" strokeWidth={1.9} />
-                In an emergency
+                {t("safety.emergencyTitle")}
+
               </p>
               <p className="mt-2 text-[12px] leading-5 text-muted-foreground">
-                Call your local emergency number now. In India, dial 112. Do not wait for an app to
-                decide whether it is serious.
+                {t("safety.emergencyBody")}
               </p>
               <a
                 href="tel:112"
@@ -264,13 +257,14 @@ export default function SafetyPage() {
             <div className="mt-4 rounded-2xl border border-border bg-card p-5">
               <p className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
                 <Lock className="h-4 w-4 text-primary" strokeWidth={1.8} />
-                Your data
+                {t("safety.dataTitle")}
+
               </p>
               <ul className="mt-3 space-y-2.5 text-[12px] leading-5 text-muted-foreground">
-                <li>No ads, no data resale, no third-party analytics profiles.</li>
-                <li>Chats are stored only if you are signed in; guests are not persisted.</li>
-                <li>Symptom records are pseudonymised — no name or phone number is attached.</li>
-                <li>You can export everything as JSON, or delete the account in one action.</li>
+                <li>{t("safety.data1")}</li>
+                <li>{t("safety.data2")}</li>
+                <li>{t("safety.data3")}</li>
+                <li>{t("safety.data4")}</li>
               </ul>
             </div>
           </aside>
@@ -280,13 +274,12 @@ export default function SafetyPage() {
       <section className="border-y border-border bg-muted/25">
         <div className="container py-12 sm:py-16">
           <div className="max-w-2xl">
-            <p className="eyebrow">Where the facts come from</p>
+            <p className="eyebrow">{t("safety.sourcesEyebrow")}</p>
             <h2 className="display mt-3 text-[2rem] leading-tight text-foreground sm:text-[2.5rem]">
-              Public data, named in the open.
+              {t("safety.sourcesTitle")}
             </h2>
             <p className="mt-3 text-[13px] leading-6 text-muted-foreground">
-              Every answer that uses a source links to it. If a record is missing, the product says so
-              rather than inventing one.
+              {t("safety.sourcesBody")}
             </p>
           </div>
 
@@ -299,7 +292,7 @@ export default function SafetyPage() {
                   href={source.href}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="group rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-card"
+                  className="lift press group rounded-2xl border border-border bg-card p-5 transition-[transform,border-color] duration-base ease-soft hover:border-primary/30"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/[0.08] text-primary">
                     <Icon className="h-4 w-4" strokeWidth={1.7} />
@@ -308,7 +301,7 @@ export default function SafetyPage() {
                     {source.name}
                     <ArrowRight className="h-3 w-3 -rotate-45 opacity-0 transition-opacity group-hover:opacity-100" />
                   </p>
-                  <p className="mt-1.5 text-[11.5px] leading-5 text-muted-foreground">{source.body}</p>
+                  <p className="mt-1.5 text-[11.5px] leading-5 text-muted-foreground">{t(source.bodyKey)}</p>
                 </a>
               );
             })}
@@ -319,18 +312,14 @@ export default function SafetyPage() {
       <section className="container py-12 sm:py-16">
         <div className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <p className="eyebrow">Known limits</p>
+            <p className="eyebrow">{t("safety.limitsEyebrow")}</p>
             <h2 className="mt-2 text-[18px] font-semibold tracking-tight text-foreground">
-              What this product cannot do
+              {t("safety.limitsTitle")}
             </h2>
             <ul className="mt-4 space-y-3">
-              {[
-                "It cannot examine you, order tests, or see your full history.",
-                "It does not replace a pharmacist for interaction checks — labels are not a pairwise database.",
-                "It cannot guarantee that an AI answer is complete; the cited source is the authority.",
-                "Reminders are best-effort while the browser is open, not a medical-grade alarm.",
-                "It is not a prescribing tool. Doses in your cabinet are what you typed.",
-              ].map((limit) => (
+              {[1, 2, 3, 4, 5]
+                .map((n) => t(`safety.limit${n}`))
+                .map((limit) => (
                 <li key={limit} className="flex gap-2.5 text-[12.5px] leading-6 text-muted-foreground">
                   <span aria-hidden className="mt-[0.62em] h-1 w-1 shrink-0 rounded-full bg-primary/60" />
                   {limit}
@@ -341,10 +330,9 @@ export default function SafetyPage() {
 
           <div className="flex flex-col justify-between rounded-2xl border border-border bg-muted/30 p-6">
             <div>
-              <p className="eyebrow">The short version</p>
+              <p className="eyebrow">{t("safety.shortEyebrow")}</p>
               <p className="display mt-3 text-[1.6rem] leading-snug text-foreground">
-                “Here is what the sources say, here is how urgent it sounds, and here is when to stop
-                reading and get help.”
+                {t("safety.shortQuote")}
               </p>
             </div>
             <div className="mt-6 flex flex-wrap gap-2">
@@ -355,7 +343,7 @@ export default function SafetyPage() {
                 </Link>
               </Button>
               <Button asChild variant="outline">
-                <Link href="/about">About MediAI</Link>
+                <Link href="/about">{t("safety.aboutLink")}</Link>
               </Button>
             </div>
           </div>

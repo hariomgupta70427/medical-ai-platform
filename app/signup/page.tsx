@@ -8,10 +8,13 @@ import { safeNext } from "@/lib/safe-next";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Create account",
-  description: "Create a free MediAI account to keep chats, saved articles, cabinet and reminders.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("auth.signUp"),
+    description: t("meta.signupDesc"),
+  };
+}
 
 export default async function SignupPage({
   searchParams,

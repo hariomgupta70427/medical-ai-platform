@@ -56,11 +56,3 @@ export const CAFFEINE_BONDS: MoleculeBond[] = [
   [13, 22, 1],
   [13, 23, 1],
 ];
-export const ATOM_META: Record<string, { radius: number; color: string }> = {
-  C: { radius: 0.34, color: "#26282d" },
-  N: { radius: 0.31, color: "#1d7a78" },
-  O: { radius: 0.3, color: "#c2402e" },
-  H: { radius: 0.13, color: "#b7b3a8" },
-};
-export const MOLECULE_LABEL = "Caffeine · CID 2519";
-export const MOLECULE_SOURCE = "Real 3D structure from PubChem (NLM/NIH) · C8H10N4O2";

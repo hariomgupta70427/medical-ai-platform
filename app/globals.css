@@ -34,15 +34,17 @@
 
     /* Data urgency — colour is spent on data, never decoration. */
     --data-self: 160 55% 29%;
-    --data-doctor: 38 92% 36%;
-    --data-urgent: 22 88% 47%;
+    --data-doctor: 32 90% 29%;
+    --data-urgent: 20 90% 37%;
     --data-emergency: 0 72% 44%;
 
     --shadow-soft: 0 1px 2px 0 rgb(16 42 38 / 0.04), 0 8px 24px -12px rgb(16 42 38 / 0.12);
     --shadow-card: 0 1px 2px 0 rgb(16 42 38 / 0.05), 0 24px 60px -28px rgb(16 42 38 / 0.28);
     --shadow-lift: 0 2px 4px 0 rgb(16 42 38 / 0.04), 0 32px 80px -32px rgb(16 42 38 / 0.32);
     --grid-line: 168 18% 10% / 0.055;
+    --grid-size: 56px;
     --grain-opacity: 0.028;
+    --hairline: 168 18% 10% / 0.1;
   }
 
   .dark {
@@ -74,13 +76,73 @@
     --data-self: 160 50% 48%;
     --data-doctor: 38 88% 55%;
     --data-urgent: 22 90% 58%;
-    --data-emergency: 0 68% 58%;
+    --data-emergency: 0 80% 68%;
 
     --shadow-soft: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 8px 24px -12px rgb(0 0 0 / 0.5);
     --shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4), 0 24px 60px -28px rgb(0 0 0 / 0.7);
     --shadow-lift: 0 2px 4px 0 rgb(0 0 0 / 0.4), 0 32px 80px -32px rgb(0 0 0 / 0.8);
     --grid-line: 40 20% 90% / 0.06;
     --grain-opacity: 0.05;
+    --hairline: 40 20% 90% / 0.11;
+  }
+
+  /* ──────────────────────────────────────────────────────────────────
+     MOTION SYSTEM — the single source of truth.
+
+     Every duration, easing and distance used anywhere in the product
+     comes from here. Three rules hold the whole system together:
+
+       1. Only `transform` and `opacity` are ever animated. Nothing in
+          this file animates width, height, top, left, margin,
+          box-shadow, filter, backdrop-filter or background-position.
+       2. No overshoot. This is a health product — every easing below
+          decelerates into place and stops. No springs, no bounce, no
+          control point outside [0, 1].
+       3. Reduced motion zeroes the distances and collapses the
+          durations *here*, so every consumer inherits it for free.
+
+     Mirrored for JS in components/motion/tokens.ts — change both.
+     ────────────────────────────────────────────────────────────────── */
+  :root {
+    /* Durations. Named for the job, not the number. */
+    --motion-press: 90ms; /* finger-down / active */
+    --motion-fast: 140ms; /* focus ring, icon nudge */
+    --motion-base: 200ms; /* hover, colour, small state */
+    --motion-slow: 320ms; /* scroll reveal, popover */
+    --motion-slower: 460ms; /* first paint entrance */
+
+    /* Easings. */
+    --ease-soft: cubic-bezier(0.16, 1, 0.3, 1); /* signature: long calm settle */
+    --ease-out: cubic-bezier(0.22, 0.61, 0.36, 1); /* short exits */
+    --ease-in-out: cubic-bezier(0.45, 0, 0.2, 1); /* symmetric, for toggles */
+
+    /* Distances. Small on purpose: calm reads as "barely moved". */
+    --rise: 14px; /* reveal / entrance travel */
+    --rise-sm: 8px; /* nested or dense items */
+    --lift: -2px; /* hover lift */
+    --press-depth: 1px; /* active press */
+    --nudge: 2px; /* arrow / chevron on hover */
+    --scale-in: 0.985; /* popover entry scale */
+
+    /* Stagger step for lists. 60ms reads as one gesture, not a queue. */
+    --stagger: 60ms;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --motion-press: 1ms;
+      --motion-fast: 1ms;
+      --motion-base: 1ms;
+      --motion-slow: 1ms;
+      --motion-slower: 1ms;
+      --rise: 0px;
+      --rise-sm: 0px;
+      --lift: 0px;
+      --press-depth: 0px;
+      --nudge: 0px;
+      --scale-in: 1;
+      --stagger: 0ms;
+    }
   }
 
   * {
@@ -92,6 +154,9 @@
     -webkit-text-size-adjust: 100%;
   }
 
+  /* Belt and braces: the tokens above cover everything we author, this
+     covers anything we don't (Radix, third-party keyframes). Keyframes
+     with `both` fill land on their end state, so content still appears. */
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -102,6 +167,7 @@
       animation-duration: 0.001ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.001ms !important;
+      scroll-behavior: auto !important;
     }
   }
 
@@ -112,7 +178,13 @@
     font-variant-ligatures: contextual;
   }
 
-  /* Paper grain: one quiet texture across the whole product. */
+  /* Paper grain: one quiet texture across the whole product.
+
+     The tile size is explicit. Without it the SVG stretches to the
+     viewport and the browser rasterises a full-screen feTurbulence
+     filter on first paint and again on every resize — on a phone that
+     is the single most expensive thing on the page. Tiled at 200px it
+     is one small raster the compositor repeats for free. */
   body::before {
     content: "";
     position: fixed;
@@ -120,7 +192,9 @@
     z-index: 100;
     pointer-events: none;
     opacity: var(--grain-opacity);
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    background-repeat: repeat;
   }
 
   ::selection {
@@ -179,6 +253,14 @@
     line-height: 0.98;
   }
 
+  /* Devanagari matras need room; the tight Latin leading makes lines collide.
+     Exact match on purpose: "hi-Latn" (Hinglish) keeps the Latin setting. */
+  html[lang="hi"] .display {
+    font-family: var(--font-serif), var(--font-devanagari), serif;
+    line-height: 1.28;
+    letter-spacing: 0;
+  }
+
   .serif {
     font-family: var(--font-serif);
   }
@@ -195,15 +277,84 @@
     @apply rounded-2xl border border-border bg-card shadow-card;
   }
 
-  .link-underline {
-    background-image: linear-gradient(currentColor, currentColor);
-    background-position: 0 100%;
-    background-repeat: no-repeat;
-    background-size: 0% 1px;
-    transition: background-size 220ms ease;
+  /* Index numerals and formulas: tabular so columns line up and the
+     glyphs never reflow as values change. */
+  .numeral {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: "tnum";
   }
-  .link-underline:hover {
-    background-size: 100% 1px;
+
+  /* Small technical label — the voice of the spec sheet. */
+  .label-mono {
+    @apply font-mono text-[10.5px] uppercase tracking-[0.16em] text-muted-foreground;
+  }
+
+  /* Hover underline for quiet links.
+
+     Was an animated `background-size`, which repaints the element every
+     frame of the hover. `text-decoration-color` is paint-only on a text
+     node, needs no pseudo-element, and — the reason it matters here —
+     it is the browser's own underline, so it follows Devanagari line
+     breaks and sits clear of the matras instead of being a box we draw. */
+  .link-underline {
+    text-decoration-line: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color var(--motion-base) var(--ease-out);
+  }
+  .link-underline:hover,
+  .link-underline:focus-visible {
+    text-decoration-color: currentColor;
+  }
+
+  /* ── Motion primitives ─────────────────────────────────────────────
+
+     `[data-reveal]`  scroll reveal, driven by one shared
+                      IntersectionObserver (components/motion).
+     `.motion-enter`  first-paint entrance, pure CSS, zero JS. Used
+                      above the fold so nothing waits on hydration.
+
+     Both animate opacity + transform only. */
+
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(var(--rise));
+    transition:
+      opacity var(--motion-slow) var(--ease-soft) var(--reveal-delay, 0ms),
+      transform var(--motion-slow) var(--ease-soft) var(--reveal-delay, 0ms);
+  }
+
+  /* Equal specificity, so source order decides: "in" must come second. */
+  [data-reveal="in"] {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* A reveal must never be able to hide content permanently.
+     Three independent guarantees, in order of how they fail:
+       1. reduced motion — never hidden in the first place;
+       2. no scripting   — never hidden in the first place;
+       3. JS present but the observer never fires (zero-size box,
+          hidden ancestor, old engine) — components/motion reveals it
+          on a timeout. */
+  @media (prefers-reduced-motion: reduce) {
+    [data-reveal] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @media (scripting: none) {
+    [data-reveal] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  .motion-enter {
+    animation: motion-enter var(--motion-slower) var(--ease-soft) both;
+    animation-delay: var(--motion-delay, 0ms);
   }
 
   .prose-medical {
@@ -261,11 +412,37 @@
     background-image:
       linear-gradient(to right, hsl(var(--grid-line)) 1px, transparent 1px),
       linear-gradient(to bottom, hsl(var(--grid-line)) 1px, transparent 1px);
-    background-size: 56px 56px;
+    background-size: var(--grid-size) var(--grid-size);
+  }
+  /* Finer grid for dense panels — same ink, half the pitch. */
+  .bg-grid-fine {
+    --grid-size: 24px;
   }
   .bg-radial-teal {
     background-image: radial-gradient(60% 60% at 70% 30%, hsl(var(--primary) / 0.14) 0%, transparent 70%);
   }
+
+  /* Depth without a blur pass.
+
+     A `blur-3xl` div is filter: blur(64px) on a large box: the browser
+     rasterises it offscreen, blurs it, and redoes that on every resize
+     or zoom. A radial gradient is the same picture drawn directly by
+     the GPU, with no offscreen pass and no filter. Use these instead. */
+  .glow-primary {
+    background-image: radial-gradient(closest-side, hsl(var(--primary) / 0.13), transparent 100%);
+  }
+  .glow-primary-soft {
+    background-image: radial-gradient(closest-side, hsl(var(--primary) / 0.07), transparent 100%);
+  }
+  .glow-accent {
+    background-image: radial-gradient(closest-side, hsl(var(--accent) / 0.9), transparent 100%);
+  }
+
+  /* One hairline rule that reads in both themes. */
+  .rule {
+    background-image: linear-gradient(to right, hsl(var(--hairline)), transparent);
+  }
+
   .mask-fade-b {
     mask-image: linear-gradient(to bottom, black 55%, transparent 100%);
   }
@@ -275,30 +452,80 @@
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  /* Skeleton sweep.
+
+     Was an animated `background-position` on a 200%-wide gradient: a
+     full repaint of the element every frame, on every skeleton on the
+     page at once. Now a fixed gradient band on a pseudo-element that
+     the compositor slides with translateX — the host itself never
+     repaints. Same class name, same markup, no caller changes. */
   .animate-shimmer {
-    background: linear-gradient(
+    position: relative;
+    overflow: hidden;
+    background-color: hsl(var(--muted));
+  }
+  .animate-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: linear-gradient(
       90deg,
-      hsl(var(--muted)) 0%,
+      transparent 0%,
       hsl(var(--muted-foreground) / 0.12) 50%,
-      hsl(var(--muted)) 100%
+      transparent 100%
     );
-    background-size: 200% 100%;
-    animation: shimmer 1.6s ease-in-out infinite;
+    animation: shimmer-sweep 1.6s var(--ease-in-out) infinite;
   }
+
   .animate-float {
-    animation: float 7s ease-in-out infinite;
+    animation: float 7s var(--ease-in-out) infinite;
   }
+
+  /* Calm presence marker. Opacity only: no scale, because a dot that
+     grows reads as an alert, and nothing decorative should. */
   .animate-pulse-soft {
-    animation: pulse-soft 2.4s ease-in-out infinite;
+    animation: pulse-soft 3.2s var(--ease-in-out) infinite;
+  }
+
+  /* ── Hover lift and press, as two hooks ────────────────────────────
+
+     Both set `transform` only; the resting shadow is static and is never
+     transitioned. Neither declares a `transition` — the caller brings
+     `transition-[transform,…] duration-base ease-soft`, so there is one
+     place that decides *what* transitions and one place that decides
+     *how long*, and they never fight in the cascade.
+
+     Why these are hand-written rather than
+     `[@media(hover:hover)]:hover:translate-y-lift` + `active:translate-y-press`
+     in markup: Tailwind sorts `active` before arbitrary media variants, so
+     the generated `:hover` rule lands after the `:active` rule and an
+     element that is hovered *and* pressed keeps the lift — no press
+     feedback at all on a mouse. Here the source order is ours: `.press`
+     comes after `.lift`, both at (0,2,0), so the press wins. */
+  .lift {
+    /* hook — state lives on the pseudo-class rules below */
+  }
+  @media (hover: hover) {
+    .lift:hover {
+      transform: translateY(var(--lift));
+    }
+  }
+
+  .press:active {
+    transform: translateY(var(--press-depth));
+    /* Down is faster than up. That asymmetry is what reads as weight
+       rather than as lag. */
+    transition-duration: var(--motion-press);
   }
 }
 
-@keyframes shimmer {
-  0% {
-    background-position: 200% 0;
+@keyframes shimmer-sweep {
+  from {
+    transform: translateX(-100%);
   }
-  100% {
-    background-position: -200% 0;
+  to {
+    transform: translateX(100%);
   }
 }
 
@@ -315,12 +542,21 @@
 @keyframes pulse-soft {
   0%,
   100% {
-    opacity: 0.5;
-    transform: scale(1);
+    opacity: 0.45;
   }
   50% {
-    opacity: 0.9;
-    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise));
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -334,6 +570,13 @@
   body {
     background: white !important;
     color: black !important;
+  }
+  /* Print must never inherit a mid-animation state. */
+  [data-reveal],
+  .motion-enter {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
   }
   .print-card {
     border: 1px solid #ddd !important;

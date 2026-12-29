@@ -9,3 +9,8 @@ next-env.d.ts
 .vercel
 .DS_Store
 dist
+
+# Safety net: dependencies, build output, secrets, archives
+build/
+*.zip
+*.7z

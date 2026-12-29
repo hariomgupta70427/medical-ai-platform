@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   CalendarDays,
@@ -16,6 +16,9 @@ import {
   X,
 } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { MedicineSafety } from "@/components/medicine-safety";
+import { failureText, readFailure, thrownFailure } from "@/components/request-failure";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,11 +56,11 @@ function toDraft(row: CabinetRow): Draft {
   };
 }
 
-function prettyDate(value: string | null): string {
+function prettyDate(value: string | null, dateLocale: string): string {
   if (!value) return "";
   const date = new Date(`${value}T00:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString(dateLocale, { day: "numeric", month: "short", year: "numeric" });
 }
 
 function isActive(row: CabinetRow): boolean {
@@ -67,25 +70,53 @@ function isActive(row: CabinetRow): boolean {
 }
 
 export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const dateLocale = locale === "hi" ? "hi-IN" : "en-IN";
   const [items, setItems] = useState(initialItems);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<CabinetRow | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState("");
+
+  const [returnFocus, setReturnFocus] = useState(false);
+
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const formTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
 
   const activeCount = useMemo(() => items.filter(isActive).length, [items]);
 
-  const startAdd = useCallback(() => {
+  // The removed card held focus. Once the list has re-rendered — which may mean
+  // swapping to the empty state — park focus on the list, not the body.
+  useEffect(() => {
+    if (!returnFocus) return;
+    listRef.current?.focus();
+    setReturnFocus(false);
+  }, [returnFocus]);
+
+  // autoFocus only fires when the form mounts; switching straight from one
+  // medicine's edit to another's must move the keyboard too.
+  useEffect(() => {
+    if (!open) return;
+    nameInputRef.current?.focus();
+    nameInputRef.current?.select();
+  }, [open, editingId]);
+
+  const startAdd = useCallback((trigger: HTMLButtonElement | null) => {
+    formTriggerRef.current = trigger;
     setDraft(EMPTY);
     setEditingId(null);
     setError(null);
     setOpen(true);
   }, []);
 
-  const startEdit = useCallback((row: CabinetRow) => {
+  const startEdit = useCallback((row: CabinetRow, trigger: HTMLButtonElement | null) => {
+    formTriggerRef.current = trigger;
     setDraft(toDraft(row));
     setEditingId(row.id);
     setError(null);
@@ -98,6 +129,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
     setEditingId(null);
     setDraft(EMPTY);
     setError(null);
+    formTriggerRef.current?.focus();
   }, []);
 
   async function save(event: React.FormEvent) {
@@ -108,12 +140,13 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
       return;
     }
     if (draft.startDate && draft.endDate && draft.endDate < draft.startDate) {
-      setError("The end date cannot be before the start date.");
+      setError(t("cabinet.endBeforeStart"));
       return;
     }
 
     setBusy(true);
     setError(null);
+    setStatus("");
 
     const payload = {
       drugName: draft.drugName.trim(),
@@ -129,12 +162,11 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(editingId ? { id: editingId, ...payload } : payload),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; item?: { id: string } };
-
       if (!res.ok) {
-        setError(data.error || t("auth.genericError"));
+        setError(failureText(await readFailure(res), t));
         return;
       }
+      const data = (await res.json().catch(() => ({}))) as { item?: { id: string } };
 
       if (editingId) {
         setItems((rows) =>
@@ -151,6 +183,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
               : row
           )
         );
+        setStatus(t("cabinet.updated"));
       } else {
         const id = data.item?.id;
         if (id) {
@@ -166,34 +199,44 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
             },
             ...rows,
           ]);
+          setStatus(t("cabinet.added"));
         }
       }
 
       cancel();
     } catch {
-      setError(t("auth.genericError"));
+      setError(failureText(thrownFailure(), t));
     } finally {
       setBusy(false);
     }
   }
 
-  async function remove(row: CabinetRow) {
-    if (removing) return;
-    if (!window.confirm(t("cabinet.deleteConfirm"))) return;
-    setRemoving(row.id);
-    setError(null);
+  async function confirmRemove() {
+    const row = confirming;
+    if (!row || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    setStatus("");
     try {
       const res = await fetch(`/api/cabinet?id=${encodeURIComponent(row.id)}`, { method: "DELETE" });
       if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error || t("auth.genericError"));
+        setRemoveError(failureText(await readFailure(res), t));
         return;
       }
       setItems((rows) => rows.filter((item) => item.id !== row.id));
+      // The form must not stay open on a medicine that no longer exists.
+      if (editingId === row.id) {
+        setOpen(false);
+        setEditingId(null);
+        setDraft(EMPTY);
+      }
+      setConfirming(null);
+      setStatus(t("cabinet.removed"));
+      setReturnFocus(true);
     } catch {
-      setError(t("auth.genericError"));
+      setRemoveError(failureText(thrownFailure(), t));
     } finally {
-      setRemoving(null);
+      setRemoving(false);
     }
   }
 
@@ -201,7 +244,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
     const payload = {
       exportedAt: new Date().toISOString(),
       kind: "medicine-cabinet",
-      note: "Doses are recorded exactly as the user wrote them. MediAI does not prescribe.",
+      note: t("cabinet.exportNote"),
       items: items.map((row) => ({
         name: row.drug_name,
         dose: row.dose_text,
@@ -224,8 +267,17 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
 
   return (
     <div>
+      <p aria-live="polite" role="status" className="sr-only">
+        {status}
+      </p>
+
       <div className="flex flex-wrap items-center gap-2 print:hidden">
-        <Button type="button" onClick={startAdd} className="gap-2">
+        <Button
+          type="button"
+          onClick={(event) => startAdd(event.currentTarget)}
+          aria-expanded={open && !editingId}
+          className="gap-2"
+        >
           <Plus className="h-4 w-4" strokeWidth={2} />
           {t("cabinet.add")}
         </Button>
@@ -250,7 +302,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
           {t("cabinet.printList")}
         </Button>
         <span className="ml-auto text-[11.5px] text-muted-foreground">
-          {activeCount} active · {items.length} total
+          {t("cabinet.activeTotal", { active: activeCount, total: items.length })}
         </span>
       </div>
 
@@ -266,13 +318,19 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
       {open ? (
         <form
           onSubmit={save}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+            }
+          }}
           className="mt-5 rounded-2xl border border-border bg-card p-5 shadow-card sm:p-6 print:hidden"
         >
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="eyebrow">{editingId ? t("common.edit") : t("cabinet.add")}</p>
               <p className="mt-1 text-[12px] text-muted-foreground">
-                Record exactly what is written on your pack. The app never suggests a dose.
+                {t("cabinet.formHint")}
               </p>
             </div>
             <button
@@ -290,11 +348,11 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
               <Label htmlFor="cabinet-name">{t("cabinet.name")}</Label>
               <Input
                 id="cabinet-name"
+                ref={nameInputRef}
                 value={draft.drugName}
                 onChange={(event) => setDraft({ ...draft, drugName: event.target.value })}
-                placeholder="e.g. Metformin"
+                placeholder={t("common.example", { value: "Metformin" })}
                 maxLength={120}
-                autoFocus
                 required
               />
             </div>
@@ -304,7 +362,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
                 id="cabinet-dose"
                 value={draft.doseText}
                 onChange={(event) => setDraft({ ...draft, doseText: event.target.value })}
-                placeholder="e.g. 500 mg, one tablet after breakfast"
+                placeholder={t("cabinet.dosePlaceholder")}
                 maxLength={160}
               />
             </div>
@@ -336,7 +394,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
                 id="cabinet-notes"
                 value={draft.notes}
                 onChange={(event) => setDraft({ ...draft, notes: event.target.value })}
-                placeholder="e.g. Prescribed by Dr. Rao for 3 months"
+                placeholder={t("cabinet.notesPlaceholder")}
                 maxLength={600}
                 className="min-h-[84px]"
               />
@@ -355,102 +413,111 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
         </form>
       ) : null}
 
-      {items.length ? (
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2 print:hidden">
-          {items.map((row) => {
-            const active = isActive(row);
-            return (
-              <li
-                key={row.id}
-                className={cn(
-                  "flex flex-col rounded-2xl border bg-card p-5 shadow-soft transition-colors",
-                  active ? "border-border hover:border-primary/25" : "border-border/70 opacity-80"
-                )}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h3 className="break-words text-[16px] font-semibold tracking-tight text-foreground">
-                      {row.drug_name}
-                    </h3>
-                    {row.dose_text ? (
-                      <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">
-                        {row.dose_text}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-[12px] text-muted-foreground/80">No dose recorded</p>
-                    )}
+      <MedicineSafety names={items.filter(isActive).map((row) => row.drug_name)} className="mt-5" />
+
+      <div ref={listRef} tabIndex={-1} className="focus:outline-none">
+        {items.length ? (
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2 print:hidden">
+            {items.map((row) => {
+              const active = isActive(row);
+              return (
+                <li
+                  key={row.id}
+                  className={cn(
+                    "flex flex-col rounded-2xl border bg-card p-5 shadow-soft transition-colors",
+                    active ? "border-border hover:border-primary/25" : "border-border/70 opacity-80"
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="break-words text-[16px] font-semibold tracking-tight text-foreground">
+                        {row.drug_name}
+                      </h3>
+                      {row.dose_text ? (
+                        <p className="mt-1 text-[12.5px] leading-5 text-muted-foreground">
+                          {row.dose_text}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[12px] text-muted-foreground/80">{t("cabinet.noDose")}</p>
+                      )}
+                    </div>
+                    <Badge variant={active ? "success" : "outline"}>
+                      {active ? t("cabinet.active") : t("cabinet.ended")}
+                    </Badge>
                   </div>
-                  <Badge variant={active ? "success" : "outline"}>
-                    {active ? "Active" : "Ended"}
-                  </Badge>
-                </div>
 
-                {row.start_date || row.end_date ? (
-                  <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                    <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} />
-                    {row.start_date ? prettyDate(row.start_date) : "No start date"}
-                    {row.end_date ? ` → ${prettyDate(row.end_date)}` : ""}
-                  </p>
-                ) : null}
+                  {row.start_date || row.end_date ? (
+                    <p className="mt-3 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                      <CalendarDays className="h-3.5 w-3.5" strokeWidth={1.7} />
+                      {row.start_date ? prettyDate(row.start_date, dateLocale) : t("cabinet.noStart")}
+                      {row.end_date ? ` → ${prettyDate(row.end_date, dateLocale)}` : ""}
+                    </p>
+                  ) : null}
 
-                {row.notes ? (
-                  <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-foreground/75">
-                    <NotebookPen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.7} />
-                    <span className="break-words">{row.notes}</span>
-                  </p>
-                ) : null}
+                  {row.notes ? (
+                    <p className="mt-2.5 flex items-start gap-1.5 text-[12px] leading-5 text-foreground/75">
+                      <NotebookPen className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.7} />
+                      <span className="break-words">{row.notes}</span>
+                    </p>
+                  ) : null}
 
-                <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border/60 pt-3.5">
-                  <Link
-                    href={`/drugs/${encodeURIComponent(row.drug_name)}`}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] font-medium text-primary transition-colors hover:bg-primary/[0.07]"
-                  >
-                    <Pill className="h-3 w-3" strokeWidth={1.8} />
-                    Drug record
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => startEdit(row)}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                  >
-                    <Pencil className="h-3 w-3" strokeWidth={1.8} />
-                    {t("common.edit")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void remove(row)}
-                    disabled={removing === row.id}
-                    className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-data-emergency/[0.07] hover:text-data-emergency disabled:opacity-50"
-                  >
-                    {removing === row.id ? (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    ) : (
+                  <div className="mt-auto flex flex-wrap items-center gap-1 border-t border-border/60 pt-3.5">
+                    <Link
+                      href={`/drugs/${encodeURIComponent(row.drug_name)}`}
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] font-medium text-primary transition-colors hover:bg-primary/[0.07]"
+                    >
+                      <Pill className="h-3 w-3" strokeWidth={1.8} />
+                      {t("cabinet.drugRecord")}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={(event) => startEdit(row, event.currentTarget)}
+                      aria-label={t("cabinet.editTitled", { name: row.drug_name })}
+                      aria-expanded={editingId === row.id}
+                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Pencil className="h-3 w-3" strokeWidth={1.8} />
+                      {t("common.edit")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRemoveError(null);
+                        setConfirming(row);
+                      }}
+                      aria-label={t("cabinet.removeTitled", { name: row.drug_name })}
+                      className="ml-auto inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11.5px] text-muted-foreground transition-colors hover:bg-data-emergency/[0.07] hover:text-data-emergency"
+                    >
                       <Trash2 className="h-3 w-3" strokeWidth={1.8} />
-                    )}
-                    {t("common.remove")}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className="mt-6 rounded-3xl border border-dashed border-border bg-card/60 px-6 py-14 text-center print:hidden">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/[0.08] text-primary">
-            <Pill className="h-5 w-5" strokeWidth={1.6} />
-          </span>
-          <h2 className="mt-5 text-[17px] font-semibold tracking-tight text-foreground">
-            {t("cabinet.empty")}
-          </h2>
-          <p className="mx-auto mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">
-            {t("cabinet.emptyBody")}
-          </p>
-          <Button type="button" onClick={startAdd} className="mt-6 gap-2">
-            <Plus className="h-4 w-4" strokeWidth={2} />
-            {t("cabinet.add")}
-          </Button>
-        </div>
-      )}
+                      {t("common.remove")}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="mt-6 rounded-3xl border border-dashed border-border bg-card/60 px-6 py-14 text-center print:hidden">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/[0.08] text-primary">
+              <Pill className="h-5 w-5" strokeWidth={1.6} />
+            </span>
+            <h2 className="mt-5 text-[17px] font-semibold tracking-tight text-foreground">
+              {t("cabinet.empty")}
+            </h2>
+            <p className="mx-auto mt-2 max-w-sm text-[13px] leading-6 text-muted-foreground">
+              {t("cabinet.emptyBody")}
+            </p>
+            <Button
+              type="button"
+              onClick={(event) => startAdd(event.currentTarget)}
+              className="mt-6 gap-2"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2} />
+              {t("cabinet.add")}
+            </Button>
+          </div>
+        )}
+      </div>
 
       {items.length ? (
         <div className="mt-6 flex items-start gap-3 rounded-2xl border border-border bg-muted/30 p-4 print:hidden">
@@ -458,8 +525,7 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
             <Stethoscope className="h-4 w-4" strokeWidth={1.8} />
           </span>
           <p className="text-[11.5px] leading-5 text-muted-foreground">
-            This list is yours, not medical advice. Doses are shown exactly as you typed them. Show
-            it to a pharmacist before starting, stopping or combining anything.
+            {t("cabinet.listNote")}
           </p>
         </div>
       ) : null}
@@ -467,19 +533,18 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
       {/* Clean sheet for printing / handing to a clinician. */}
       {items.length ? (
         <section className="hidden print:block">
-          <h1 className="text-2xl font-semibold">Medicine list</h1>
+          <h1 className="text-2xl font-semibold">{t("cabinet.printTitle")}</h1>
           <p className="mt-1 text-[12px]">
-            Printed {new Date().toLocaleDateString("en-IN")} · MediAI. Doses are as recorded by the
-            patient, not prescribed by MediAI.
+            {t("cabinet.printedNote", { date: new Date().toLocaleDateString(dateLocale) })}
           </p>
           <table className="mt-5 w-full border-collapse text-left text-[12px]">
             <thead>
               <tr className="border-b border-black/30">
-                <th className="py-2 pr-3">Medicine</th>
-                <th className="py-2 pr-3">Dose as written</th>
-                <th className="py-2 pr-3">Start</th>
-                <th className="py-2 pr-3">End</th>
-                <th className="py-2">Notes</th>
+                <th className="py-2 pr-3">{t("cabinet.colMedicine")}</th>
+                <th className="py-2 pr-3">{t("cabinet.colDose")}</th>
+                <th className="py-2 pr-3">{t("cabinet.colStart")}</th>
+                <th className="py-2 pr-3">{t("cabinet.colEnd")}</th>
+                <th className="py-2">{t("cabinet.colNotes")}</th>
               </tr>
             </thead>
             <tbody>
@@ -487,18 +552,34 @@ export function CabinetManager({ initialItems }: { initialItems: CabinetRow[] })
                 <tr key={row.id} className="border-b border-black/10 align-top">
                   <td className="py-2 pr-3 font-medium">{row.drug_name}</td>
                   <td className="py-2 pr-3">{row.dose_text ?? "—"}</td>
-                  <td className="py-2 pr-3">{row.start_date ? prettyDate(row.start_date) : "—"}</td>
-                  <td className="py-2 pr-3">{row.end_date ? prettyDate(row.end_date) : "—"}</td>
+                  <td className="py-2 pr-3">{row.start_date ? prettyDate(row.start_date, dateLocale) : "—"}</td>
+                  <td className="py-2 pr-3">{row.end_date ? prettyDate(row.end_date, dateLocale) : "—"}</td>
                   <td className="py-2">{row.notes ?? "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
           <p className="mt-6 text-[11px]">
-            In an emergency call 112 (India) or your local emergency number. MediAI is not a doctor.
+            {t("cabinet.printEmergency")}
           </p>
         </section>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(confirming)}
+        onOpenChange={(next) => {
+          if (!next) {
+            setConfirming(null);
+            setRemoveError(null);
+          }
+        }}
+        title={t("cabinet.removeTitle")}
+        description={confirming ? t("cabinet.removeBody", { name: confirming.drug_name }) : ""}
+        confirmLabel={t("common.remove")}
+        busy={removing}
+        error={removeError}
+        onConfirm={() => void confirmRemove()}
+      />
     </div>
   );
 }

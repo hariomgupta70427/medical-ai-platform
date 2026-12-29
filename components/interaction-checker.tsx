@@ -13,6 +13,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
+import { MedicineSafety } from "@/components/medicine-safety";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,7 +86,7 @@ function DrugResult({ drug }: { drug: InteractionSections }) {
             </p>
           </div>
           <Badge variant={drug.found ? "teal" : "outline"}>
-            {drug.found ? "US FDA label" : "No label found"}
+            {drug.found ? t("drugs.label") : t("interactions.noLabelFound")}
           </Badge>
         </div>
       </header>
@@ -94,20 +95,19 @@ function DrugResult({ drug }: { drug: InteractionSections }) {
         {!drug.found ? (
           <div className="rounded-xl border border-border bg-muted/30 p-4">
             <p className="text-[12.5px] leading-6 text-muted-foreground">
-              No US FDA label was found for this name. That does not mean the medicine is
-              unremarkable — it may be sold under another name or not marketed in the US.
+              {t("interactions.noLabelBody")}
             </p>
             <Link
               href={`/drugs/${encodeURIComponent(drug.name)}`}
               className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-medium text-primary hover:underline"
             >
-              Look up the compound record <ArrowUpRight className="h-3.5 w-3.5" />
+              {t("interactions.lookupRecord")} <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         ) : hasAny ? (
           <>
             <Section
-              title="Boxed warning"
+              title={t("drugs.boxedWarning")}
               body={drug.boxedWarning}
               tone="danger"
               open={Boolean(drug.boxedWarning)}
@@ -142,6 +142,7 @@ export function InteractionChecker({
   const listId = useId();
   const [a, setA] = useState(initialA);
   const [b, setB] = useState(initialB);
+  const [extra, setExtra] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<Response | null>(null);
@@ -153,6 +154,7 @@ export function InteractionChecker({
 
       const first = a.trim();
       const second = b.trim();
+      const names = [first, second, ...extra.map((v) => v.trim())].filter(Boolean);
       if (!first || !second) {
         setError(t("interactions.bothRequired"));
         return;
@@ -163,7 +165,7 @@ export function InteractionChecker({
 
       try {
         const res = await fetch(
-          `/api/interactions?drugs=${encodeURIComponent(`${first},${second}`)}`,
+          `/api/interactions?drugs=${encodeURIComponent(names.join(","))}`,
           { cache: "no-store" }
         );
         const payload = (await res.json().catch(() => ({}))) as Response;
@@ -178,7 +180,7 @@ export function InteractionChecker({
         setLoading(false);
       }
     },
-    [a, b, loading, t]
+    [a, b, extra, loading, t]
   );
 
   return (
@@ -200,7 +202,7 @@ export function InteractionChecker({
               list={listId}
               value={a}
               onChange={(event) => setA(event.target.value)}
-              placeholder="e.g. warfarin"
+              placeholder={t("common.example", { value: "warfarin" })}
               className="mt-2"
               autoComplete="off"
               required
@@ -213,13 +215,38 @@ export function InteractionChecker({
               list={listId}
               value={b}
               onChange={(event) => setB(event.target.value)}
-              placeholder="e.g. aspirin"
+              placeholder={t("common.example", { value: "aspirin" })}
               className="mt-2"
               autoComplete="off"
               required
             />
           </div>
+          {extra.map((value, index) => (
+            <div key={index}>
+              <Label htmlFor={`drug-extra-${index}`}>{`${t("medcheck.other")} ${index + 3}`}</Label>
+              <Input
+                id={`drug-extra-${index}`}
+                list={listId}
+                value={value}
+                onChange={(event) =>
+                  setExtra((rows) => rows.map((row, i) => (i === index ? event.target.value : row)))
+                }
+                className="mt-2"
+                autoComplete="off"
+              />
+            </div>
+          ))}
         </div>
+
+        {extra.length < 2 ? (
+          <button
+            type="button"
+            onClick={() => setExtra((rows) => [...rows, ""])}
+            className="mt-3 text-[12px] font-medium text-primary hover:underline"
+          >
+            + {t("medcheck.add")}
+          </button>
+        ) : null}
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="flex items-center gap-2 text-[11px] text-muted-foreground">
@@ -241,6 +268,8 @@ export function InteractionChecker({
           </Button>
         </div>
       </form>
+
+      <MedicineSafety names={[a, b, ...extra]} className="mt-4" />
 
       <div className="mt-4 flex items-start gap-3 rounded-2xl border border-data-doctor/25 bg-data-doctor/[0.06] px-4 py-3.5">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-data-doctor" strokeWidth={1.8} />
@@ -271,7 +300,7 @@ export function InteractionChecker({
               "mt-4 rounded-xl border border-border bg-muted/30 px-4 py-3 text-[11.5px] leading-5 text-muted-foreground"
             )}
           >
-            {data.note}
+            {t("interactions.apiNote")}
           </p>
         </div>
       ) : null}

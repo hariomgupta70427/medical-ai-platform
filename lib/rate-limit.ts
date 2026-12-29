@@ -1,4 +1,4 @@
-import { execute, query } from "@/lib/db";
+import { query } from "@/lib/db";
 
 export type RateLimitResult = {
   ok: boolean;
@@ -17,32 +17,25 @@ export async function checkRateLimit(
 ): Promise<RateLimitResult> {
   const now = Math.floor(Date.now() / 1000);
   try {
+    // A single upsert: parallel requests cannot all read the same old count.
     const rows = await query<{ window_start: number; count: number }>(
-      "SELECT window_start, count FROM rate_limits WHERE key = ? LIMIT 1",
-      [key]
+      `INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN ? - rate_limits.window_start >= ? THEN 1 ELSE rate_limits.count + 1 END,
+         window_start = CASE WHEN ? - rate_limits.window_start >= ? THEN ? ELSE rate_limits.window_start END
+       RETURNING window_start, count`,
+      [key, now, now, windowSeconds, now, windowSeconds, now]
     );
     const row = rows[0];
-
-    if (!row || now - Number(row.window_start) >= windowSeconds) {
-      await execute(
-        `INSERT INTO rate_limits (key, window_start, count) VALUES (?, ?, 1)
-         ON CONFLICT(key) DO UPDATE SET window_start = excluded.window_start, count = 1`,
-        [key, now]
-      );
-      return { ok: true, remaining: limit - 1, retryAfterSeconds: 0 };
-    }
-
-    const count = Number(row.count);
-    if (count >= limit) {
+    const count = Number(row?.count ?? 1);
+    if (count > limit) {
       return {
         ok: false,
         remaining: 0,
-        retryAfterSeconds: Math.max(1, windowSeconds - (now - Number(row.window_start))),
+        retryAfterSeconds: Math.max(1, windowSeconds - (now - Number(row?.window_start ?? now))),
       };
     }
-
-    await execute("UPDATE rate_limits SET count = count + 1 WHERE key = ?", [key]);
-    return { ok: true, remaining: limit - count - 1, retryAfterSeconds: 0 };
+    return { ok: true, remaining: limit - count, retryAfterSeconds: 0 };
   } catch {
     // Never let the limiter itself take the app down. Fail open, log nothing
     // user-specific.

@@ -9,11 +9,14 @@ import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Settings",
-  description: "Your account, language, data and AI usage.",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("settings.title"),
+    description: t("settings.subtitle"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function SettingsPage() {
   const user = await requireUser("/settings");

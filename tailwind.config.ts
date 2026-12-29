@@ -61,8 +61,8 @@ const config: Config = {
         sm: "calc(var(--radius) - 8px)",
       },
       fontFamily: {
-        sans: ["var(--font-sans)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
-        serif: ["var(--font-serif)", "Georgia", "Cambria", "serif"],
+        sans: ["var(--font-sans)", "var(--font-devanagari)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        serif: ["var(--font-serif)", "var(--font-devanagari)", "Georgia", "Cambria", "serif"],
         mono: ["ui-monospace", "SFMono-Regular", "Menlo", "monospace"],
       },
       fontSize: {
@@ -74,29 +74,50 @@ const config: Config = {
       maxWidth: {
         prose: "68ch",
       },
+
+      /* ── Motion vocabulary ──────────────────────────────────────────
+         Every value below reads a token declared in app/globals.css, so
+         `duration-base`, `ease-soft` and `translate-y-lift` in markup
+         and `var(--motion-base)` in CSS are literally the same number —
+         and reduced motion, which rewrites those tokens, reaches the
+         Tailwind utilities too. Mirrored for JS in
+         components/motion/tokens.ts. */
+      transitionDuration: {
+        press: "var(--motion-press)",
+        fast: "var(--motion-fast)",
+        base: "var(--motion-base)",
+        slow: "var(--motion-slow)",
+        slower: "var(--motion-slower)",
+      },
+      transitionTimingFunction: {
+        soft: "var(--ease-soft)",
+        out: "var(--ease-out)",
+        "in-out": "var(--ease-in-out)",
+      },
+      translate: {
+        rise: "var(--rise)",
+        "rise-sm": "var(--rise-sm)",
+        lift: "var(--lift)",
+        press: "var(--press-depth)",
+        nudge: "var(--nudge)",
+      },
       keyframes: {
-        "accordion-down": {
-          from: { height: "0" },
-          to: { height: "var(--radix-accordion-content-height)" },
-        },
-        "accordion-up": {
-          from: { height: "var(--radix-accordion-content-height)" },
-          to: { height: "0" },
-        },
+        /* Both animate opacity + transform only. No layout properties
+           are animated anywhere in this config: the two `accordion-*`
+           keyframes that animated `height` were unused by any component
+           and have been removed rather than left as a pattern to copy. */
         "fade-up": {
-          from: { opacity: "0", transform: "translateY(10px)" },
-          to: { opacity: "1", transform: "translateY(0)" },
+          from: { opacity: "0", transform: "translateY(var(--rise-sm))" },
+          to: { opacity: "1", transform: "none" },
         },
         "scale-in": {
-          from: { opacity: "0", transform: "scale(0.98)" },
-          to: { opacity: "1", transform: "scale(1)" },
+          from: { opacity: "0", transform: "scale(var(--scale-in))" },
+          to: { opacity: "1", transform: "none" },
         },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
-        "fade-up": "fade-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both",
-        "scale-in": "scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both",
+        "fade-up": "fade-up var(--motion-slow) var(--ease-soft) both",
+        "scale-in": "scale-in var(--motion-slow) var(--ease-soft) both",
       },
     },
   },

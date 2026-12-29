@@ -24,8 +24,13 @@ export function isSameOrigin(req: Request): boolean {
   const origin = req.headers.get("origin");
   if (!origin) return true; // non-browser client (curl/tests) — auth still required
   try {
-    const expected = new URL(req.url).origin;
-    return origin === expected;
+    // Behind a proxy req.url carries the internal host, so compare the Origin
+    // host with the host the browser actually addressed.
+    const host =
+      req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      req.headers.get("host") ||
+      new URL(req.url).host;
+    return new URL(origin).host === host;
   } catch {
     return false;
   }

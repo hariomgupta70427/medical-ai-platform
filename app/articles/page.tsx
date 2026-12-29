@@ -8,11 +8,13 @@ import { Badge } from "@/components/ui/badge";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Health library",
-  description:
-    "Search open-access medical literature from Europe PMC. Read the published abstract, keep the citation, and save it to your own library.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("articles.title"),
+    description: t("meta.articlesDesc"),
+  };
+}
 
 const DEFAULT_QUERY = "health";
 
@@ -45,7 +47,7 @@ export default async function ArticlesPage({
             <div>
               <Badge variant="teal" className="px-3 py-1">
                 <Library className="h-3 w-3" />
-                Europe PMC · open access
+                {t("articles.badge")}
               </Badge>
               <h1 className="display mt-5 text-[2.5rem] text-foreground sm:text-[3.4rem]">
                 {t("articles.title")}
@@ -58,12 +60,10 @@ export default async function ArticlesPage({
             <div className="rounded-2xl border border-border bg-card p-4 shadow-soft">
               <p className="flex items-center gap-2 text-[12px] font-medium text-foreground">
                 <BookOpen className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
-                What you are reading
+                {t("articles.readingTitle")}
               </p>
               <p className="mt-1.5 text-[11.5px] leading-5 text-muted-foreground">
-                Citation metadata and the publisher&apos;s abstract, exactly as indexed. MediAI never
-                re-hosts paywalled full text and never summarises a paper as if it were your
-                diagnosis.
+                {t("articles.readingBody")}
               </p>
             </div>
           </div>
@@ -83,20 +83,12 @@ export default async function ArticlesPage({
 
       <section className="container py-10 sm:py-12">
         <div className="grid gap-4 sm:grid-cols-3">
-          {[
-            {
-              title: "Read the primary source",
-              body: "Every record links to Europe PMC or the publisher's DOI. Check the paper before acting on it.",
-            },
-            {
-              title: "Save a real citation",
-              body: "Saved records keep authors, journal, year and DOI so you can cite them properly.",
-            },
-            {
-              title: "Not medical advice",
-              body: "A published study is not a prescription. Talk to a clinician about your own situation.",
-            },
-          ].map((item) => (
+          {[1, 2, 3]
+            .map((n) => ({
+              title: t(`articles.card${n}Title`),
+              body: t(`articles.card${n}Body`),
+            }))
+            .map((item) => (
             <div key={item.title} className="rounded-2xl border border-border bg-muted/25 p-4">
               <p className="text-[13px] font-semibold text-foreground">{item.title}</p>
               <p className="mt-1 text-[12px] leading-5 text-muted-foreground">{item.body}</p>

@@ -18,8 +18,19 @@ function makeClient(): Client {
   return createClient({ url, authToken });
 }
 
-export const db: Client = globalForDb.__mediaiDb ?? makeClient();
-if (process.env.NODE_ENV !== "production") globalForDb.__mediaiDb = db;
+/**
+ * Built on first use, not on import. Importing this module used to construct
+ * the client immediately, which turned a missing TURSO_DATABASE_URL into a
+ * module-load crash in every route that transitively imported it — including
+ * ones that never touch the database.
+ */
+export function getDb(): Client {
+  const existing = globalForDb.__mediaiDb;
+  if (existing) return existing;
+  const client = makeClient();
+  globalForDb.__mediaiDb = client;
+  return client;
+}
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
@@ -140,7 +151,7 @@ export function ensureSchema(): Promise<void> {
   if (!globalForDb.__mediaiSchema) {
     globalForDb.__mediaiSchema = (async () => {
       for (const sql of SCHEMA) {
-        await db.execute(sql);
+        await getDb().execute(sql);
       }
     })().catch((err) => {
       globalForDb.__mediaiSchema = undefined;
@@ -155,7 +166,7 @@ export async function query<T = Record<string, unknown>>(
   args: InValue[] = []
 ): Promise<T[]> {
   await ensureSchema();
-  const result = await db.execute({ sql, args });
+  const result = await getDb().execute({ sql, args });
   // libSQL rows are class instances; spread them so they stay serializable
   // when passed from Server Components to Client Components.
   return result.rows.map((row) => ({ ...row }) as unknown as T);
@@ -163,7 +174,7 @@ export async function query<T = Record<string, unknown>>(
 
 export async function execute(sql: string, args: InValue[] = []) {
   await ensureSchema();
-  return db.execute({ sql, args });
+  return getDb().execute({ sql, args });
 }
 
 export function nowIso(): string {

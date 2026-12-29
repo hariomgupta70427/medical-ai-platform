@@ -2,24 +2,36 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowUp,
   AudioLines,
   Bot,
+  Check,
+  History,
   Loader2,
   Mic,
   MicOff,
+  Pencil,
+  Phone,
   RotateCcw,
   Square,
+  Trash2,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useI18n } from "@/components/locale-provider";
 import { AnswerText } from "@/components/answer-text";
 import { SourceList } from "@/components/source-list";
+import { ChatMedicines } from "@/components/chat-medicines";
+import { VoiceCall } from "@/components/voice-call";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { failureText, readFailure, thrownFailure } from "@/components/request-failure";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import type { ChatPayload, EmergencyPayload, Source } from "@/lib/types";
 
 export type ChatMessage = {
@@ -70,6 +82,10 @@ function localeLang(locale: string): string {
   return "en-IN";
 }
 
+function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
 function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `m-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -79,17 +95,29 @@ export function ChatShell({
   user,
   initialMessages = [],
   initialConversationId = null,
+  initialTitle = null,
   initialQuestion = "",
 }: {
   user: { id: string; name: string | null } | null;
   initialMessages?: ChatMessage[];
   initialConversationId?: string | null;
+  /** The saved chat's own name, shown and editable once it has one. */
+  initialTitle?: string | null;
   initialQuestion?: string;
 }) {
   const { t, locale } = useI18n();
+  const router = useRouter();
 
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages);
   const [conversationId, setConversationId] = useState<string | null>(initialConversationId);
+  const [chatTitle, setChatTitle] = useState<string | null>(initialTitle);
+  const [renaming, setRenaming] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [savingTitle, setSavingTitle] = useState(false);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [input, setInput] = useState(initialQuestion);
   const [sending, setSending] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -101,6 +129,7 @@ export function ChatShell({
   const [speakingId, setSpeakingId] = useState<string | null>(null);
   const [typingId, setTypingId] = useState<string | null>(null);
   const [revealed, setRevealed] = useState(0);
+  const [callOpen, setCallOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -118,7 +147,10 @@ export function ChatShell({
   );
 
   const scrollToBottom = useCallback(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    bottomRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "end",
+    });
   }, []);
 
   useEffect(() => {
@@ -256,6 +288,10 @@ export function ChatShell({
         const payload = (await res.json()) as ChatPayload;
         if (payload.conversationId && payload.conversationId !== conversationId) {
           setConversationId(payload.conversationId);
+          // Mirrors what the server just set the title to on creation
+          // (ensureConversation: the raw first message, capped at 80 chars),
+          // so this never has to be fetched back just to be shown.
+          if (!chatTitle) setChatTitle(question.slice(0, 80));
           if (user) {
             window.history.replaceState(null, "", `/chat/${payload.conversationId}`);
           }
@@ -271,7 +307,7 @@ export function ChatShell({
         };
 
         setMessages((current) => [...current, assistant]);
-        setTypingId(assistant.id);
+        if (!prefersReducedMotion()) setTypingId(assistant.id);
         setRevealed(0);
         if (payload.notice) setNotice(payload.notice);
       } catch {
@@ -282,7 +318,7 @@ export function ChatShell({
         setSending(false);
       }
     },
-    [conversationId, locale, sending, t, user]
+    [chatTitle, conversationId, locale, sending, t, user]
   );
 
   // A question arriving via ?q= starts the conversation once.
@@ -296,8 +332,101 @@ export function ChatShell({
   const stopListening = useCallback(() => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
+    // Stopping the recorder is what triggers transcription on the fallback path.
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    recorderRef.current = null;
     setListening(false);
   }, []);
+
+  // Never leave the microphone open after leaving the page.
+  useEffect(
+    () => () => {
+      recognitionRef.current?.abort();
+      if (recorderRef.current?.state === "recording") {
+        recorderRef.current.stream.getTracks().forEach((track) => track.stop());
+      }
+    },
+    []
+  );
+
+  const reset = useCallback(() => {
+    stopAudio();
+    setMessages([]);
+    setConversationId(null);
+    setChatTitle(null);
+    setRenaming(false);
+    setTypingId(null);
+    setError(null);
+    setNotice(null);
+    setInput("");
+    window.history.replaceState(null, "", "/chat");
+    inputRef.current?.focus();
+  }, [stopAudio]);
+
+  const startRename = useCallback(() => {
+    setRenameError(null);
+    setDraftTitle(chatTitle ?? "");
+    setRenaming(true);
+  }, [chatTitle]);
+
+  const cancelRename = useCallback(() => {
+    setRenaming(false);
+    setRenameError(null);
+  }, []);
+
+  const saveRename = useCallback(async () => {
+    if (!conversationId) return;
+    const next = draftTitle.trim();
+    if (!next) {
+      setRenameError(t("chats.nameRequired"));
+      return;
+    }
+    const previous = chatTitle;
+    setSavingTitle(true);
+    setRenameError(null);
+    setChatTitle(next.slice(0, 80));
+
+    try {
+      const res = await fetch("/api/conversations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: conversationId, title: next.slice(0, 80) }),
+      });
+      if (!res.ok) {
+        setChatTitle(previous);
+        setRenameError(failureText(await readFailure(res), t));
+        return;
+      }
+      setRenaming(false);
+    } catch {
+      setChatTitle(previous);
+      setRenameError(failureText(thrownFailure(), t));
+    } finally {
+      setSavingTitle(false);
+    }
+  }, [chatTitle, conversationId, draftTitle, t]);
+
+  const deleteChat = useCallback(async () => {
+    if (!conversationId) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch(`/api/conversations?id=${encodeURIComponent(conversationId)}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        setDeleteError(failureText(await readFailure(res), t));
+        return;
+      }
+      setConfirmingDelete(false);
+      router.push("/chat");
+      router.refresh();
+    } catch {
+      setDeleteError(failureText(thrownFailure(), t));
+    } finally {
+      setDeleting(false);
+    }
+  }, [conversationId, router, t]);
 
   const toggleMic = useCallback(async () => {
     setVoiceNotice(null);
@@ -410,21 +539,138 @@ export function ChatShell({
               {t("chat.title")}
             </h1>
           </div>
-          <p className="mt-1.5 max-w-xl text-[13px] leading-6 text-muted-foreground">
-            {t("chat.subtitle")}
-          </p>
+
+          {user && conversationId && chatTitle && !renaming ? (
+            <div className="mt-1.5 flex min-w-0 items-center gap-1">
+              <p className="truncate text-[13px] font-medium text-foreground/80" title={chatTitle}>
+                {chatTitle}
+              </p>
+              <button
+                type="button"
+                onClick={startRename}
+                aria-label={t("chats.renameTitled", { title: chatTitle })}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Pencil className="h-3 w-3" strokeWidth={1.8} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingDelete(true)}
+                aria-label={t("chats.deleteTitled", { title: chatTitle })}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-data-emergency/[0.08] hover:text-data-emergency"
+              >
+                <Trash2 className="h-3 w-3" strokeWidth={1.8} />
+              </button>
+            </div>
+          ) : user && conversationId && renaming ? (
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveRename();
+              }}
+              className="mt-1.5 flex max-w-xs items-center gap-1.5"
+            >
+              <label htmlFor="chat-rename" className="sr-only">
+                {t("chats.renameLabel")}
+              </label>
+              <Input
+                id="chat-rename"
+                value={draftTitle}
+                onChange={(event) => setDraftTitle(event.target.value)}
+                maxLength={80}
+                autoFocus
+                disabled={savingTitle}
+                className="h-8 text-[13px]"
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelRename();
+                  }
+                }}
+              />
+              <button
+                type="submit"
+                disabled={savingTitle || !draftTitle.trim()}
+                aria-label={t("common.save")}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
+              >
+                {savingTitle ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={cancelRename}
+                disabled={savingTitle}
+                aria-label={t("common.cancel")}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted disabled:opacity-50"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </form>
+          ) : (
+            <p className="mt-1.5 max-w-xl text-[13px] leading-6 text-muted-foreground">
+              {t("chat.subtitle")}
+            </p>
+          )}
+          {renaming && renameError ? (
+            <p role="alert" className="mt-1 text-[11.5px] text-data-emergency">
+              {renameError}
+            </p>
+          ) : null}
         </div>
         <div className="flex items-center gap-2">
           {user ? (
-            <Button asChild variant="outline" size="sm">
-              <Link href="/chat">
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t("common.newChat")}
+            <Button asChild type="button" variant="outline" size="sm" className="gap-1.5">
+              <Link href="/chats">
+                <History className="h-3.5 w-3.5" />
+                {t("chats.manageAll")}
               </Link>
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              stopAudio();
+              setCallOpen(true);
+            }}
+            className="gap-1.5"
+          >
+            <Phone className="h-3.5 w-3.5" />
+            {t("call.open")}
+          </Button>
+          {messages.length ? (
+            <Button type="button" variant="outline" size="sm" onClick={reset} disabled={sending}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t("common.newChat")}
             </Button>
           ) : null}
         </div>
       </header>
+
+      {conversationId ? (
+        <ConfirmDialog
+          open={confirmingDelete}
+          onOpenChange={setConfirmingDelete}
+          title={t("chats.deleteTitle")}
+          description={
+            messages.length === 0
+              ? t("chats.deleteBodyEmpty", { title: chatTitle ?? "" })
+              : t(messages.length === 1 ? "chats.deleteBodyOne" : "chats.deleteBodyOther", {
+                  title: chatTitle ?? "",
+                  count: messages.length,
+                })
+          }
+          confirmLabel={t("common.delete")}
+          busy={deleting}
+          error={deleteError}
+          onConfirm={() => void deleteChat()}
+        />
+      ) : null}
 
       {!user ? (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 px-4 py-2.5">
@@ -441,7 +687,7 @@ export function ChatShell({
       <div className="flex-1">
         {messages.length === 0 ? (
           <div className="py-10 sm:py-14">
-            <p className="eyebrow">Ask in your own words</p>
+            <p className="eyebrow">{t("chat.eyebrow")}</p>
             <h2 className="display mt-3 max-w-xl text-[2rem] text-foreground sm:text-[2.7rem]">
               {t("chat.emptyTitle")}
             </h2>
@@ -474,7 +720,7 @@ export function ChatShell({
           </div>
         ) : (
           <ol className="space-y-6 py-6 sm:py-8">
-            {messages.map((message) => {
+            {messages.map((message, index) => {
               const isTyping = message.id === typingId;
               const visible = isTyping ? message.content.slice(0, revealed) : message.content;
               const doneTyping = !isTyping;
@@ -492,7 +738,7 @@ export function ChatShell({
               return (
                 <li key={message.id} className="space-y-3">
                   {message.emergency ? (
-                    <div className="rounded-2xl border border-data-emergency/35 bg-data-emergency/[0.07] p-4 sm:p-5">
+                    <div role="alert" className="rounded-2xl border border-data-emergency/35 bg-data-emergency/[0.07] p-4 sm:p-5">
                       <p className="flex items-center gap-2 text-[13.5px] font-semibold text-data-emergency">
                         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-data-emergency/12">
                           !
@@ -505,10 +751,18 @@ export function ChatShell({
                       <div className="mt-3 flex flex-wrap gap-2">
                         <a
                           href="tel:112"
-                          className="inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90"
+                          className="inline-flex h-9 items-center gap-2 rounded-full bg-data-emergency px-4 text-[13px] font-medium text-white transition-opacity hover:opacity-90 dark:text-neutral-950"
                         >
                           {t("common.call112")}
                         </a>
+                        {message.emergency.crisis ? (
+                          <a
+                            href="tel:14416"
+                            className="inline-flex h-9 items-center rounded-full border border-data-emergency/40 px-4 text-[13px] font-medium text-data-emergency"
+                          >
+                            {t("emergency.mentalHealth")}
+                          </a>
+                        ) : null}
                         {message.emergency.flags.map((flag) => (
                           <Badge key={flag} variant="danger">
                             {flag}
@@ -544,6 +798,10 @@ export function ChatShell({
                           />
                         ) : null}
                       </div>
+
+                      {doneTyping && !message.emergency && messages[index - 1]?.role === "user" ? (
+                        <ChatMedicines question={messages[index - 1]!.content} />
+                      ) : null}
 
                       {doneTyping && message.sources?.length ? (
                         <div className="mt-4">
@@ -581,8 +839,13 @@ export function ChatShell({
           </ol>
         )}
 
+        {/* Announces the finished answer once, not every typed character. */}
+        <p className="sr-only" aria-live="polite">
+          {!typingId && !sending ? (lastAssistant?.content ?? "") : ""}
+        </p>
+
         {sending ? (
-          <div className="flex items-center gap-3 pb-2 pl-11">
+          <div role="status" className="flex items-center gap-3 pb-2 pl-11">
             <span className="flex gap-1">
               <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-primary/60" />
               <span
@@ -628,7 +891,10 @@ export function ChatShell({
         <div ref={bottomRef} />
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-border/70 bg-background/90 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl sm:-mx-6 sm:px-6">
+      {/* backdrop-blur-xl (24px) on a sticky bar re-blurs the full viewport
+          width on every scroll frame — the same cost the header's blur had.
+          8px over a more opaque ground reads the same and costs a fraction. */}
+      <div className="sticky bottom-0 -mx-4 mt-2 border-t border-border/70 bg-background/92 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-[8px] supports-[backdrop-filter]:bg-background/80 sm:-mx-6 sm:px-6">
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -645,7 +911,8 @@ export function ChatShell({
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter" && !event.shiftKey) {
+              // Hindi and other IMEs use Enter to commit a word mid-composition.
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 void send(input);
               }
@@ -678,7 +945,7 @@ export function ChatShell({
                   <Mic className="h-4 w-4" strokeWidth={1.8} />
                 )}
                 <span className="hidden sm:inline">
-                  {listening ? t("chat.stop") : transcribing ? t("common.loading") : "Voice"}
+                  {listening ? t("chat.stop") : transcribing ? t("common.loading") : t("chat.voice")}
                 </span>
               </button>
               {lastAssistant && !sending ? (
@@ -699,14 +966,14 @@ export function ChatShell({
               {listening ? (
                 <span className="inline-flex items-center gap-1 text-[10.5px] text-data-emergency">
                   <span className="h-1.5 w-1.5 animate-pulse-soft rounded-full bg-data-emergency" />
-                  listening
+                  {t("chat.listening")}
                 </span>
               ) : null}
             </div>
 
             <div className="flex items-center gap-2">
               <span className="hidden text-[10px] text-muted-foreground/70 sm:inline">
-                Enter to send · Shift+Enter for a new line
+                {t("chat.enterHint")}
               </span>
               <Button
                 type="submit"
@@ -728,6 +995,16 @@ export function ChatShell({
           {t("chat.disclaimer")}
         </p>
       </div>
+
+      <VoiceCall
+        open={callOpen}
+        onClose={() => setCallOpen(false)}
+        conversationId={conversationId}
+        onConversation={(id) => {
+          setConversationId(id);
+          if (user) window.history.replaceState(null, "", `/chat/${id}`);
+        }}
+      />
     </div>
   );
 }

@@ -5,6 +5,7 @@
  * degrade to an empty context rather than failing the answer.
  */
 
+import { findMedicineMentions, resolveMedicine } from "@/lib/medicines";
 import { getDrugSummary } from "@/lib/pubchem";
 import { getLabel } from "@/lib/openfda";
 import { searchArticles, type Article } from "@/lib/europepmc";
@@ -17,173 +18,54 @@ export type RetrievedContext = {
   articleCount: number;
 };
 
-const COMMON_DRUGS = [
-  "paracetamol",
-  "acetaminophen",
-  "aspirin",
-  "ibuprofen",
-  "naproxen",
-  "diclofenac",
-  "metformin",
-  "glimepiride",
-  "insulin",
-  "amoxicillin",
-  "azithromycin",
-  "doxycycline",
-  "ciprofloxacin",
-  "ceftriaxone",
-  "atorvastatin",
-  "rosuvastatin",
-  "omeprazole",
-  "pantoprazole",
-  "ranitidine",
-  "cetirizine",
-  "levocetirizine",
-  "loratadine",
-  "fexofenadine",
-  "montelukast",
-  "losartan",
-  "telmisartan",
-  "amlodipine",
-  "metoprolol",
-  "atenolol",
-  "ramipril",
-  "enalapril",
-  "hydrochlorothiazide",
-  "furosemide",
-  "spironolactone",
-  "warfarin",
-  "clopidogrel",
-  "apixaban",
-  "rivaroxaban",
-  "levothyroxine",
-  "salbutamol",
-  "albuterol",
-  "budesonide",
-  "prednisolone",
-  "dexamethasone",
-  "sertraline",
-  "fluoxetine",
-  "escitalopram",
-  "amitriptyline",
-  "diazepam",
-  "alprazolam",
-  "tramadol",
-  "morphine",
-  "codeine",
-  "hydroxychloroquine",
-  "methotrexate",
-  "allopurinol",
-  "colchicine",
-  "digoxin",
-  "nitroglycerin",
-  "sildenafil",
-  "tadalafil",
-  "finasteride",
-  "tamsulosin",
-  "ondansetron",
-  "domperidone",
-  "dextromethorphan",
-  "guaifenesin",
-  "caffeine",
-  "nicotine",
-  "cholecalciferol",
-  "vitamin d",
-  "vitamin d3",
-  "ferrous sulfate",
-  "folic acid",
-  "calcium carbonate",
-  "zinc",
-  "oral rehydration salts",
-  "ors",
-  "dolo",
-  "crocin",
-  "combiflam",
-  "augmentin",
-  "azithral",
-  "allegra",
-  "montek",
-  "telma",
-  "ecosprin",
-  "shelcal",
-  "limcee",
-  "thyronorm",
-  "glycomet",
-  "januvia",
-  "forxiga",
-  "dapagliflozin",
-  "empagliflozin",
-  "semaglutide",
-  "liraglutide",
-  "ozempic",
-  "rybelsus",
-];
-
 const SUFFIX_PATTERN =
   /\b[a-z]{4,}(?:olol|pril|statin|mycin|cillin|prazole|sartan|dipine|formin|zepam|oxetine|triptan|parin|azole|vir|mab|tidine)\b/g;
-
-const FILLER = new Set([
-  "what",
-  "which",
-  "when",
-  "where",
-  "about",
-  "does",
-  "should",
-  "could",
-  "would",
-  "there",
-  "their",
-  "medicine",
-  "medicines",
-  "tablet",
-  "tablets",
-  "drug",
-  "drugs",
-  "dose",
-  "dosing",
-  "safe",
-  "safety",
-  "side",
-  "effect",
-  "effects",
-  "interaction",
-  "interactions",
-  "pregnancy",
-  "alcohol",
-  "with",
-  "take",
-  "taking",
-  "used",
-  "use",
-  "works",
-  "work",
-]);
 
 function dedupe(values: string[]): string[] {
   return Array.from(new Set(values.filter(Boolean)));
 }
 
-/** Cheap, deterministic drug-name detection. No LLM call, no extra latency. */
+/**
+ * Cheap, deterministic drug-name detection. Brand names are turned into the
+ * salts that PubChem and openFDA actually know.
+ */
 export function extractDrugCandidates(query: string): string[] {
-  const text = query.toLowerCase();
   const found: string[] = [];
 
-  for (const name of COMMON_DRUGS) {
-    if (text.includes(name)) found.push(name);
+  for (const mention of findMedicineMentions(query)) {
+    for (const item of resolveMedicine(mention).ingredients) found.push(item.lookup);
   }
 
-  for (const match of text.matchAll(SUFFIX_PATTERN)) {
-    const word = match[0];
-    if (!FILLER.has(word) && word.length >= 6) found.push(word);
+  for (const match of query.toLowerCase().matchAll(SUFFIX_PATTERN)) {
+    const known = resolveMedicine(match[0]).ingredients[0];
+    found.push(known?.lookup ?? match[0]);
   }
 
   // Quoted names: "tell me about 'augmentin'"
-  for (const match of query.matchAll(/["“'']([a-zA-Z][a-zA-Z0-9 -]{2,40})["”'']/g)) {
+  for (const match of query.matchAll(/["“]([a-zA-Z][a-zA-Z0-9 -]{2,40})["”]/g)) {
     if (match[1]) found.push(match[1].trim().toLowerCase());
   }
 
   return dedupe(found).slice(0, 2);
+}
+
+const STOPWORDS = new Set(
+  "i im ive me my mine we our you your he she they his her their a an the and or but if is are am was were be been do does did can could should would will have has had of to in on for with from about at as it this that these those what which when where why how please tell give take taking took since days day week weeks month months years old name hai hain ho kya ka ki ke ko mein me se aur par mujhe mera meri".split(
+    " "
+  )
+);
+
+/**
+ * Search terms for the literature index. The raw question stays here: only a
+ * few topic words leave the server, never numbers, addresses or a narrative.
+ */
+export function literatureQuery(question: string, drugs: string[]): string {
+  const words = question
+    .toLowerCase()
+    .replace(/\S+@\S+|https?:\/\/\S+/g, " ")
+    .split(/[^\p{L}\p{M}]+/u)
+    .filter((word) => word.length > 2 && !STOPWORDS.has(word));
+  return dedupe([...drugs, ...words]).slice(0, 6).join(" ");
 }
 
 function excerpt(text: string | null | undefined, max = 1_000): string | null {
@@ -226,7 +108,7 @@ function articleSource(a: Article, id: number): Source {
  */
 export async function retrieveContext(query: string, signal?: AbortSignal): Promise<RetrievedContext> {
   const drugs = extractDrugCandidates(query);
-  const articleQuery = query.replace(/\s+/g, " ").trim().slice(0, 180);
+  const articleQuery = literatureQuery(query, drugs);
 
   const [articlesResult, drugResults] = await Promise.all([
     withTimeout(

@@ -33,10 +33,11 @@ function decodeId(value: string): string {
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const article = await getArticle(decodeId(params.id)).catch(() => null);
-  if (!article) return { title: "Article not found" };
+  const { t } = getT();
+  if (!article) return { title: t("articles.notFound") };
   return {
     title: article.title,
-    description: article.abstract?.slice(0, 180) ?? `Open-access record from Europe PMC: ${article.title}`,
+    description: article.abstract?.slice(0, 180) ?? t("meta.articleFallbackDesc", { title: article.title }),
   };
 }
 
@@ -95,7 +96,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
                 {t("articles.openAccess")}
               </Badge>
             ) : (
-              <Badge variant="outline">Abstract only</Badge>
+              <Badge variant="outline">{t("articles.onlyAbstract")}</Badge>
             )}
             <Badge variant="outline">{article.source}</Badge>
             {article.year ? (
@@ -106,7 +107,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
             ) : null}
             {article.citedBy > 0 ? (
               <Badge variant="secondary">
-                {article.citedBy.toLocaleString("en-IN")} citations
+                {t("articles.citations", { count: article.citedBy.toLocaleString("en-IN") })}
               </Badge>
             ) : null}
           </div>
@@ -122,7 +123,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
 
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
             {article.journal ? <span className="italic">{article.journal}</span> : null}
-            {article.publishedDate ? <span>Published {article.publishedDate}</span> : null}
+            {article.publishedDate ? <span>{t("articles.published", { date: article.publishedDate })}</span> : null}
             {article.doi ? <span className="font-mono text-[11px]">doi:{article.doi}</span> : null}
             {article.pmid ? <span className="font-mono text-[11px]">PMID:{article.pmid}</span> : null}
           </div>
@@ -135,7 +136,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
             <div className="rounded-2xl border border-border bg-card p-5 shadow-soft sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="eyebrow">{t("articles.abstract")}</p>
-                <CopyButton value={article.abstract ?? cite} label="Copy abstract" />
+                <CopyButton value={article.abstract ?? cite} label={t("articles.copyAbstract")} />
               </div>
 
               {article.abstract ? (
@@ -149,7 +150,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
                 </div>
               ) : (
                 <p className="mt-4 text-[13.5px] leading-6 text-muted-foreground">
-                  No abstract is indexed for this record. Open the source to read the paper.
+                  {t("articles.noAbstractIndexed")}
                 </p>
               )}
 
@@ -170,8 +171,7 @@ export default async function ArticlePage({ params }: { params: Params }) {
             </div>
 
             <p className="mt-4 rounded-xl border border-data-doctor/25 bg-data-doctor/[0.06] px-4 py-3 text-[11.5px] leading-5 text-foreground/80">
-              {t("common.generalInfo")} · {t("common.notDiagnosis")}. A published study describes a
-              population, not your body. Discuss any change in treatment with a clinician.
+              {t("common.generalInfo")} · {t("common.notDiagnosis")}. {t("articles.studyNote")}
             </p>
           </article>
 
@@ -188,16 +188,16 @@ export default async function ArticlePage({ params }: { params: Params }) {
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-5 shadow-soft">
-              <p className="eyebrow">Record</p>
+              <p className="eyebrow">{t("articles.record")}</p>
               <dl className="mt-3 space-y-2.5 text-[12.5px]">
                 {[
-                  { label: "Source", value: article.source },
-                  { label: "Record ID", value: article.id },
+                  { label: t("articles.fieldSource"), value: article.source },
+                  { label: t("articles.fieldRecordId"), value: article.id },
                   { label: "PMID", value: article.pmid },
                   { label: "PMCID", value: article.pmcid },
                   { label: "DOI", value: article.doi },
-                  { label: "Journal", value: article.journal },
-                  { label: "Year", value: article.year ? String(article.year) : null },
+                  { label: t("articles.fieldJournal"), value: article.journal },
+                  { label: t("articles.fieldYear"), value: article.year ? String(article.year) : null },
                 ]
                   .filter((row) => row.value)
                   .map((row) => (
@@ -214,11 +214,10 @@ export default async function ArticlePage({ params }: { params: Params }) {
             <div className="rounded-2xl border border-border bg-muted/30 p-5">
               <p className="flex items-center gap-2 text-[12.5px] font-semibold text-foreground">
                 <FileText className="h-3.5 w-3.5 text-primary" strokeWidth={1.8} />
-                Why we show the abstract
+                {t("articles.whyAbstract")}
               </p>
               <p className="mt-1.5 text-[11.5px] leading-5 text-muted-foreground">
-                Full text often belongs to a publisher. We link to the source instead of copying it,
-                so the authors keep control and you can verify the paper yourself.
+                {t("articles.whyAbstractBody")}
               </p>
             </div>
           </aside>

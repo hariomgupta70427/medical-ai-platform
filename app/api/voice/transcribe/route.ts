@@ -6,7 +6,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const MAX_BYTES = 25 * 1024 * 1024;
+// About two minutes of compressed speech, and under the Vercel body limit.
+const MAX_BYTES = 4 * 1024 * 1024;
 
 /**
  * Speech-to-text fallback. The browser's Web Speech API is tried first on the

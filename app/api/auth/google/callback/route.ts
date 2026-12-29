@@ -59,12 +59,15 @@ export async function GET(req: Request) {
     if (!infoRes.ok) return NextResponse.redirect(`${origin}/login?error=google_userinfo`);
     const info = (await infoRes.json()) as GoogleUser;
 
-    if (!info.email || info.email_verified === false) {
+    if (!info.email || info.email_verified !== true) {
       return NextResponse.redirect(`${origin}/login?error=google_email`);
     }
 
     const email = info.email.toLowerCase();
-    const rows = await query<{ id: string }>("SELECT id FROM users WHERE email = ? LIMIT 1", [email]);
+    const rows = await query<{ id: string; password_hash: string | null }>(
+      "SELECT id, password_hash FROM users WHERE email = ? LIMIT 1",
+      [email]
+    );
     let userId = rows[0]?.id;
 
     if (!userId) {
@@ -76,6 +79,13 @@ export async function GET(req: Request) {
         [userId, email, info.name?.slice(0, 80) || email.split("@")[0], now, now]
       );
     } else {
+      // Email sign-up is not verified, so a password on this account may have
+      // been set by someone who does not own the address. Google has now proved
+      // ownership: drop that password and every session it opened.
+      if (rows[0]?.password_hash) {
+        await execute("UPDATE users SET password_hash = NULL WHERE id = ?", [userId]);
+        await execute("DELETE FROM sessions WHERE user_id = ?", [userId]);
+      }
       await execute("UPDATE users SET last_seen_at = ? WHERE id = ?", [nowIso(), userId]);
     }
 

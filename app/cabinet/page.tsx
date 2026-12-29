@@ -5,20 +5,25 @@ import { query } from "@/lib/db";
 import { getT } from "@/lib/locale-server";
 import { CabinetManager, type CabinetRow } from "@/components/cabinet-manager";
 import { Badge } from "@/components/ui/badge";
+import { LoadError } from "@/components/load-error";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Medicine cabinet",
-  description: "A clean list of the medicines you take, in your own words.",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("cabinet.title"),
+    description: t("meta.cabinetDesc"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function CabinetPage() {
   const user = await requireUser("/cabinet");
   const { t } = getT();
 
   let items: CabinetRow[] = [];
+  let loadFailed = false;
   try {
     items = await query<CabinetRow>(
       `SELECT id, drug_name, dose_text, start_date, end_date, notes, created_at
@@ -29,6 +34,7 @@ export default async function CabinetPage() {
     );
   } catch (err) {
     console.error("cabinet load failed", err instanceof Error ? err.message : err);
+    loadFailed = true;
   }
 
   return (
@@ -42,7 +48,7 @@ export default async function CabinetPage() {
           <div className="max-w-2xl">
             <Badge variant="teal" className="px-3 py-1">
               <Pill className="h-3 w-3" />
-              {items.length} recorded
+              {t("cabinet.recorded", { count: items.length })}
             </Badge>
             <h1 className="display mt-4 text-[2.4rem] text-foreground sm:text-[3.2rem]">
               {t("cabinet.title")}
@@ -55,6 +61,7 @@ export default async function CabinetPage() {
       </section>
 
       <section className="container py-8 sm:py-12">
+        {loadFailed ? <LoadError href="/cabinet" /> : null}
         <CabinetManager initialItems={items} />
       </section>
     </div>

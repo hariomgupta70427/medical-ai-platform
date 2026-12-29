@@ -9,14 +9,18 @@ import {
   type ReminderRow,
 } from "@/components/reminders-manager";
 import { Badge } from "@/components/ui/badge";
+import { LoadError } from "@/components/load-error";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Reminders",
-  description: "Best-effort medicine reminders while the app is open.",
-  robots: { index: false, follow: false },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("reminders.title"),
+    description: t("meta.remindersDesc"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function RemindersPage() {
   const user = await requireUser("/reminders");
@@ -25,6 +29,7 @@ export default async function RemindersPage() {
   let reminders: ReminderRow[] = [];
   let cabinetItems: CabinetOption[] = [];
 
+  let loadFailed = false;
   try {
     const [rows, cabinet] = await Promise.all([
       query<ReminderRow>(
@@ -43,6 +48,7 @@ export default async function RemindersPage() {
     cabinetItems = cabinet;
   } catch (err) {
     console.error("reminders load failed", err instanceof Error ? err.message : err);
+    loadFailed = true;
   }
 
   return (
@@ -56,7 +62,7 @@ export default async function RemindersPage() {
           <div className="max-w-2xl">
             <Badge variant="teal" className="px-3 py-1">
               <BellRing className="h-3 w-3" />
-              {reminders.length} scheduled
+              {t("reminders.scheduled", { count: reminders.length })}
             </Badge>
             <h1 className="display mt-4 text-[2.4rem] text-foreground sm:text-[3.2rem]">
               {t("reminders.title")}
@@ -69,6 +75,7 @@ export default async function RemindersPage() {
       </section>
 
       <section className="container py-8 sm:py-12">
+        {loadFailed ? <LoadError href="/reminders" /> : null}
         <RemindersManager initialReminders={reminders} cabinetItems={cabinetItems} />
       </section>
     </div>

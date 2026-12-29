@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { ChatShell } from "@/components/chat-shell";
 import { getSessionUser } from "@/lib/auth";
+import { getT } from "@/lib/locale-server";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Ask MediAI",
-  description:
-    "Ask a health question in English, Hindi or Hinglish. Red-flag checks run before the model, every answer shows its sources, and nothing is stored unless you sign in.",
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    title: t("chat.title"),
+    description: t("meta.chatDesc"),
+  };
+}
 
 export default async function ChatPage({
   searchParams,

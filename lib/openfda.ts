@@ -14,12 +14,23 @@ function keyParam(): string {
   return key ? `&api_key=${encodeURIComponent(key)}` : "";
 }
 
+/** openFDA could not be reached; this is not the same as "no records". */
+export class FdaUnavailable extends Error {}
+
+/** openFDA answers 404 when a search matches nothing. */
 async function fdaFetch(path: string, revalidate = 86_400): Promise<Response> {
-  return fetch(`${BASE}/${path}${keyParam()}`, {
-    headers: { Accept: "application/json" },
-    next: { revalidate },
-    signal: AbortSignal.timeout(9_000),
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/${path}${keyParam()}`, {
+      headers: { Accept: "application/json" },
+      next: { revalidate },
+      signal: AbortSignal.timeout(9_000),
+    });
+  } catch {
+    throw new FdaUnavailable("openFDA unreachable");
+  }
+  if (!res.ok && res.status !== 404) throw new FdaUnavailable(`openFDA ${res.status}`);
+  return res;
 }
 
 export type LabelSections = {
@@ -75,18 +86,14 @@ function firstValue(value: unknown): string | null {
 }
 
 async function queryLabel(search: string): Promise<FdaLabelResult | null> {
-  try {
-    const res = await fdaFetch(`label.json?search=${encodeURIComponent(search)}&limit=1`);
-    if (!res.ok) return null;
-    const data = (await res.json()) as { results?: FdaLabelResult[] };
-    return data.results?.[0] ?? null;
-  } catch {
-    return null;
-  }
+  const res = await fdaFetch(`label.json?search=${encodeURIComponent(search)}&limit=1`);
+  if (!res.ok) return null;
+  const data = (await res.json()) as { results?: FdaLabelResult[] };
+  return data.results?.[0] ?? null;
 }
 
 export async function getLabel(drugName: string): Promise<LabelSections | null> {
-  const name = drugName.trim().replace(/"/g, "").slice(0, 80);
+  const name = drugName.trim().replace(/["\\]/g, "").slice(0, 80);
   if (!name) return null;
 
   let result = await queryLabel(`openfda.generic_name:"${name}"`);
@@ -113,7 +120,7 @@ export async function getLabel(drugName: string): Promise<LabelSections | null> 
 }
 
 export async function getRecalls(drugName: string, limit = 5): Promise<Recall[]> {
-  const name = drugName.trim().replace(/"/g, "").slice(0, 80);
+  const name = drugName.trim().replace(/["\\]/g, "").slice(0, 80);
   if (!name) return [];
 
   const searches = [
@@ -123,7 +130,7 @@ export async function getRecalls(drugName: string, limit = 5): Promise<Recall[]>
   ];
 
   for (const search of searches) {
-    try {
+    {
       const res = await fdaFetch(
         `enforcement.json?search=${encodeURIComponent(search)}&limit=${limit}&sort=report_date:desc`
       );
@@ -139,15 +146,13 @@ export async function getRecalls(drugName: string, limit = 5): Promise<Recall[]>
         status: firstValue(r.status),
         distribution: firstValue(r.distribution_pattern),
       }));
-    } catch {
-      continue;
     }
   }
   return [];
 }
 
 export async function getAdverseReactions(drugName: string, limit = 8): Promise<AdverseReaction[]> {
-  const name = drugName.trim().replace(/"/g, "").slice(0, 80);
+  const name = drugName.trim().replace(/["\\]/g, "").slice(0, 80);
   if (!name) return [];
 
   const searches = [
@@ -157,7 +162,7 @@ export async function getAdverseReactions(drugName: string, limit = 8): Promise<
   ];
 
   for (const search of searches) {
-    try {
+    {
       const res = await fdaFetch(
         `event.json?search=${encodeURIComponent(search)}&count=patient.reaction.reactionmeddrapt.exact&limit=${limit}`
       );
@@ -167,8 +172,6 @@ export async function getAdverseReactions(drugName: string, limit = 8): Promise<
       return data.results
         .filter((r) => r.term)
         .map((r) => ({ term: String(r.term), count: Number(r.count ?? 0) }));
-    } catch {
-      continue;
     }
   }
   return [];

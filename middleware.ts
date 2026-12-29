@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const PROTECTED = ["/dashboard", "/library", "/cabinet", "/reminders", "/settings"];
+const PROTECTED = ["/dashboard", "/library", "/cabinet", "/reminders", "/settings", "/chats"];
 
 /**
  * Cookie presence check only — it is a redirect optimisation, not the auth
@@ -31,6 +31,7 @@ export const config = {
     "/cabinet/:path*",
     "/reminders/:path*",
     "/settings/:path*",
+    "/chats/:path*",
     "/chat/:path+",
   ],
 };

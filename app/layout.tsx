@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { LocaleProvider } from "@/components/locale-provider";
-import { getLocale } from "@/lib/locale-server";
+import { getLocale, getT } from "@/lib/locale-server";
 import { LOCALE_META } from "@/lib/i18n";
 import "./globals.css";
 
@@ -29,42 +29,43 @@ const devanagari = Noto_Sans_Devanagari({
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-export const metadata: Metadata = {
-  metadataBase: new URL(appUrl),
-  title: {
-    default: "MediAI — understand a medicine, a molecule, or a symptom",
-    template: "%s · MediAI",
-  },
-  description:
-    "MediAI is a general health-information assistant: search real PubChem drug data, open a 3D molecule, check symptoms with deterministic red-flag escalation, and read cited literature — in English, Hindi, or Hinglish. Not a diagnosis.",
-  keywords: [
-    "health information",
-    "drug lookup",
-    "PubChem",
-    "symptom triage",
-    "medicine information",
-    "Hindi health",
-    "Hinglish",
-  ],
-  authors: [{ name: "MediAI" }],
-  openGraph: {
-    title: "MediAI — health information, grounded in public data",
-    description:
-      "Search a medicine, open its real 3D structure, check a symptom with clear next steps. Public data, cited answers, no diagnosis.",
-    type: "website",
-    url: appUrl,
-    siteName: "MediAI",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "MediAI — health information, grounded in public data",
-    description: "Public data. Cited answers. No diagnosis.",
-  },
-  icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-  },
-  robots: { index: true, follow: true },
-};
+export function generateMetadata(): Metadata {
+  const { t } = getT();
+  return {
+    metadataBase: new URL(appUrl),
+    title: {
+      default: t("meta.siteTitle"),
+      template: "%s · MediAI",
+    },
+    description: t("meta.siteDesc"),
+    keywords: [
+      "health information",
+      "drug lookup",
+      "PubChem",
+      "symptom triage",
+      "medicine information",
+      "Hindi health",
+      "Hinglish",
+    ],
+    authors: [{ name: "MediAI" }],
+    openGraph: {
+      title: t("meta.shareTitle"),
+      description: t("meta.shareDesc"),
+      type: "website",
+      url: appUrl,
+      siteName: "MediAI",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: t("meta.shareTitle"),
+      description: t("meta.shareShort"),
+    },
+    icons: {
+      icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    },
+    robots: { index: true, follow: true },
+  };
+}
 
 export const viewport: Viewport = {
   themeColor: [
