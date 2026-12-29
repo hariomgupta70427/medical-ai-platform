@@ -50,6 +50,15 @@ const BARGE_LEVEL = 0.1;
 const END_OF_TURN_MS = 900;
 /** Sustained loudness needed before we accept a barge-in. */
 const BARGE_SUSTAIN_MS = 320;
+/**
+ * If a "listening" turn produces no signal at all — no transcript, no
+ * microphone level above the noise floor — for this long, something is
+ * actually broken (a dead SpeechRecognition implementation, a muted input
+ * device the OS never reports, a permission quirk), not just a thinking
+ * pause. Revealing the typed fallback at that point is what keeps the call
+ * usable instead of silently stuck.
+ */
+const SILENCE_WATCHDOG_MS = 10_000;
 
 function uid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -117,7 +126,23 @@ export function VoiceCall({
 
   const stateRef = useRef<CallState>("idle");
   const finalTextRef = useRef("");
+  /**
+   * The latest interim transcript, mirrored outside React state so the
+   * heartbeat's setInterval closure can always read the current value
+   * instead of a stale one captured when the effect was created.
+   *
+   * Several real Android and in-app browsers run SpeechRecognition in
+   * `continuous` mode but never mark a single result `isFinal: true` for an
+   * entire turn — Chrome desktop usually does, many WebView-based browsers
+   * do not. Gating a submission on `finalTextRef` alone means a turn on one
+   * of those browsers never submits at all: the words appear on screen as
+   * interim text and then silently sit there forever. Falling back to this
+   * once the caller has gone quiet is what makes the call work on both.
+   */
+  const interimTextRef = useRef("");
   const lastVoiceAtRef = useRef(0);
+  const listeningSinceRef = useRef(0);
+  const watchdogFiredRef = useRef(false);
   const loudSinceRef = useRef(0);
   const mutedRef = useRef(false);
   const convRef = useRef<string | null>(conversationId);
@@ -202,8 +227,10 @@ export function VoiceCall({
         lastVoiceAtRef.current = Date.now();
         if (final) {
           finalTextRef.current = `${finalTextRef.current} ${text}`.trim();
+          interimTextRef.current = "";
           setInterim("");
         } else {
+          interimTextRef.current = text;
           setInterim(text);
         }
       };
@@ -320,8 +347,9 @@ export function VoiceCall({
 
   const submitTurn = useCallback(
     async (override?: string) => {
-      const transcript = (override ?? finalTextRef.current).trim();
+      const transcript = (override ?? (finalTextRef.current || interimTextRef.current)).trim();
       finalTextRef.current = "";
+      interimTextRef.current = "";
       setInterim("");
       if (!transcript || busyRef.current) return;
 
@@ -405,8 +433,11 @@ export function VoiceCall({
   const resumeListening = useCallback(() => {
     if (!liveRef.current) return;
     finalTextRef.current = "";
+    interimTextRef.current = "";
     lastVoiceAtRef.current = 0;
     loudSinceRef.current = 0;
+    listeningSinceRef.current = Date.now();
+    watchdogFiredRef.current = false;
     setInterim("");
     setCallState("listening");
     if (!startRecognition()) startRecorder();
@@ -445,7 +476,12 @@ export function VoiceCall({
       if (current === "listening" && !mutedRef.current) {
         if (level > SPEECH_LEVEL) lastVoiceAtRef.current = now;
 
-        const hasWords = finalTextRef.current.trim().length > 0;
+        // A final result is preferred, but several real mobile browsers run
+        // continuous recognition and never mark one `isFinal` for an entire
+        // turn — falling back to the interim transcript is what lets a turn
+        // end at all on those browsers, rather than sitting on screen forever.
+        const hasWords =
+          finalTextRef.current.trim().length > 0 || interimTextRef.current.trim().length > 0;
         const quietFor = lastVoiceAtRef.current ? now - lastVoiceAtRef.current : 0;
 
         if (hasWords && quietFor > END_OF_TURN_MS) {
@@ -453,6 +489,20 @@ export function VoiceCall({
         } else if (!hasWords && recorderRef.current && lastVoiceAtRef.current && quietFor > END_OF_TURN_MS) {
           // Whisper path: the clip is only worth sending once speech was heard.
           stopRecorder(false);
+        } else if (
+          !watchdogFiredRef.current &&
+          !hasWords &&
+          lastVoiceAtRef.current === 0 &&
+          listeningSinceRef.current &&
+          now - listeningSinceRef.current > SILENCE_WATCHDOG_MS
+        ) {
+          // Absolutely nothing has been heard — not a word, not a sound above
+          // the noise floor — since this turn started listening. That is not
+          // a thinking pause, it is a broken mic or speech-recognition path,
+          // and the caller needs a way forward that does not depend on it.
+          watchdogFiredRef.current = true;
+          setTypedFallback(true);
+          setNotice(t("call.noSpeechHeard"));
         }
       }
 
@@ -474,7 +524,7 @@ export function VoiceCall({
       window.clearInterval(timer);
       tickRef.current = null;
     };
-  }, [state, interrupt, stopRecorder]);
+  }, [state, interrupt, stopRecorder, t]);
 
   /* ---------------------------------------------------------------- *
    * Start and end
@@ -491,6 +541,7 @@ export function VoiceCall({
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     finalTextRef.current = "";
+    interimTextRef.current = "";
     setInterim("");
     setCallState("idle");
   }, [setCallState, stopRecognition, stopRecorder]);

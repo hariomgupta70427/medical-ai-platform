@@ -955,6 +955,7 @@ const en: Record<string, string> = {
   "chats.filterPlaceholder": "Filter by name",
   "meta.chatsDesc": "Open, rename or delete the chats saved to your MediAI account.",
   "home.urgencyScale": "The urgency scale",
+  "call.noSpeechHeard": "Didn't catch anything yet — you can also type your question below.",
 };
 
 const hi: Record<string, string> = {
@@ -1866,6 +1867,7 @@ const hi: Record<string, string> = {
   "chats.filterPlaceholder": "नाम से छाँटें",
   "meta.chatsDesc": "अपने MediAI खाते में सहेजी गई चैट्स खोलें, नाम बदलें या हटाएँ।",
   "home.urgencyScale": "आपातकाल पैमाना",
+  "call.noSpeechHeard": "अभी कुछ सुनाई नहीं दिया — आप नीचे अपना सवाल टाइप भी कर सकते हैं।",
 };
 
 const hiLatn: Record<string, string> = {
@@ -2777,6 +2779,7 @@ const hiLatn: Record<string, string> = {
   "chats.filterPlaceholder": "Naam se filter karo",
   "meta.chatsDesc": "Apne MediAI account mein save hui chats kholo, naam badlo ya hatao.",
   "home.urgencyScale": "Urgency scale",
+  "call.noSpeechHeard": "Abhi kuch sunayi nahi diya — aap neeche apna sawaal type bhi kar sakte hain.",
 };
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = {
