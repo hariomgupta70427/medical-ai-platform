@@ -441,6 +441,55 @@ export function ChatShell({
     }
   }, [conversationId, router, t]);
 
+  // Server fallback: record a clip and transcribe it with Groq Whisper.
+  // Used both when the browser has no live recognition at all, and as the
+  // automatic rescue once a *supported* recognition engine proves dead (see
+  // the watchdog in toggleMic below) — so a broken cloud-speech endpoint
+  // loses voice input entirely instead of only losing the live preview.
+  const startServerRecording = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunksRef.current.push(event.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        setListening(false);
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size < 1_000) return;
+
+        setTranscribing(true);
+        try {
+          const form = new FormData();
+          form.append("audio", blob, "clip.webm");
+          form.append("language", localeLang(locale).slice(0, 2));
+          const res = await fetch("/api/voice/transcribe", { method: "POST", body: form });
+          const data = (await res.json().catch(() => ({}))) as {
+            available?: boolean;
+            transcript?: string | null;
+          };
+          if (data.available && data.transcript) {
+            setInput((current) => (current ? `${current} ${data.transcript}` : data.transcript!));
+            inputRef.current?.focus();
+          } else {
+            setVoiceNotice(t("chat.voiceHint"));
+          }
+        } catch {
+          setVoiceNotice(t("chat.voiceHint"));
+        } finally {
+          setTranscribing(false);
+        }
+      };
+      recorderRef.current = recorder;
+      recorder.start();
+      setListening(true);
+    } catch {
+      setVoiceNotice(t("chat.voiceHint"));
+    }
+  }, [locale, t]);
+
   const toggleMic = useCallback(async () => {
     setVoiceNotice(null);
 
@@ -492,9 +541,11 @@ export function ChatShell({
         recognitionRef.current = recognition;
         recognition.start();
         setListening(true);
-        // A dead recognition engine fires none of onresult/onend/onerror —
-        // this is the only thing standing between that and a mic button
-        // stuck on "listening" until the page is reloaded.
+        // A dead recognition engine fires none of onresult/onend/onerror.
+        // Rather than just giving up on voice input, fall back to recording
+        // the clip and transcribing it server-side instead — the browser's
+        // own cloud-speech endpoint is not the only way to get text out of
+        // this clip.
         micTimeoutRef.current = window.setTimeout(() => {
           micTimeoutRef.current = null;
           if (recognitionRef.current !== recognition) return;
@@ -505,7 +556,15 @@ export function ChatShell({
           }
           recognitionRef.current = null;
           setListening(false);
-          if (!transcriptRef.current.trim()) setVoiceNotice(t("chat.voiceHint"));
+          const transcript = transcriptRef.current.trim();
+          if (transcript) {
+            // Recognition never called onend, but it did capture words before
+            // going quiet — use them rather than discard them.
+            setInput((current) => (current ? `${current} ${transcript}` : transcript));
+            inputRef.current?.focus();
+          } else {
+            void startServerRecording();
+          }
         }, 12_000);
         return;
       } catch {
@@ -513,49 +572,8 @@ export function ChatShell({
       }
     }
 
-    // Server fallback: record a clip and transcribe it with Groq Whisper.
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        setListening(false);
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        if (blob.size < 1_000) return;
-
-        setTranscribing(true);
-        try {
-          const form = new FormData();
-          form.append("audio", blob, "clip.webm");
-          form.append("language", localeLang(locale).slice(0, 2));
-          const res = await fetch("/api/voice/transcribe", { method: "POST", body: form });
-          const data = (await res.json().catch(() => ({}))) as {
-            available?: boolean;
-            transcript?: string | null;
-          };
-          if (data.available && data.transcript) {
-            setInput((current) => (current ? `${current} ${data.transcript}` : data.transcript!));
-            inputRef.current?.focus();
-          } else {
-            setVoiceNotice(t("chat.voiceHint"));
-          }
-        } catch {
-          setVoiceNotice(t("chat.voiceHint"));
-        } finally {
-          setTranscribing(false);
-        }
-      };
-      recorderRef.current = recorder;
-      recorder.start();
-      setListening(true);
-    } catch {
-      setVoiceNotice(t("chat.voiceHint"));
-    }
-  }, [listening, locale, stopListening, t, transcribing]);
+    await startServerRecording();
+  }, [listening, locale, startServerRecording, stopListening, transcribing]);
 
   const retry = useCallback(() => {
     if (input.trim()) void send(input);
