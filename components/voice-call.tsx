@@ -143,6 +143,15 @@ export function VoiceCall({
   const lastVoiceAtRef = useRef(0);
   const listeningSinceRef = useRef(0);
   const watchdogFiredRef = useRef(false);
+  /**
+   * Set once the browser's own recognition engine has gone a full watchdog
+   * window without transcribing a single word. The browser doesn't expose
+   * "my cloud speech endpoint is actually dead" as an event, so this is
+   * inferred rather than detected directly — but once inferred for this
+   * call, every later turn skips straight to the server recorder instead of
+   * paying the same silent 10-second wait again.
+   */
+  const recognitionDeadRef = useRef(false);
   const loudSinceRef = useRef(0);
   const mutedRef = useRef(false);
   const convRef = useRef<string | null>(conversationId);
@@ -440,7 +449,10 @@ export function VoiceCall({
     watchdogFiredRef.current = false;
     setInterim("");
     setCallState("listening");
-    if (!startRecognition()) startRecorder();
+    // Once this call has proven the browser's own recognition dead, every
+    // later turn goes straight to the server recorder — paying the silent
+    // watchdog wait again each turn would make the call unusable.
+    if (recognitionDeadRef.current || !startRecognition()) startRecorder();
   }, [setCallState, startRecognition, startRecorder]);
 
   const resumeRef = useRef(resumeListening);
@@ -506,8 +518,25 @@ export function VoiceCall({
           // it. Watching for "no words", not "no sound", is what actually
           // bounds how long a caller can be stuck.
           watchdogFiredRef.current = true;
-          setTypedFallback(true);
-          setNotice(t("call.noSpeechHeard"));
+          if (!recognitionDeadRef.current && recognitionRef.current && window.MediaRecorder) {
+            // The browser's own recognition claims to be running but has not
+            // transcribed a single word in the full watchdog window — treat
+            // it as dead for the rest of this call and fall back to
+            // recording each turn and transcribing it server-side (Groq
+            // Whisper), which never touches the browser's own cloud-speech
+            // path at all. This is what lets voice input keep actually
+            // working instead of only offering a typed escape hatch.
+            recognitionDeadRef.current = true;
+            stopRecognition();
+            lastVoiceAtRef.current = 0;
+            listeningSinceRef.current = now;
+            watchdogFiredRef.current = false;
+            setNotice(t("call.usingServerStt"));
+            startRecorder();
+          } else {
+            setTypedFallback(true);
+            setNotice(t("call.noSpeechHeard"));
+          }
         }
       }
 
@@ -529,7 +558,7 @@ export function VoiceCall({
       window.clearInterval(timer);
       tickRef.current = null;
     };
-  }, [state, interrupt, stopRecorder, t]);
+  }, [state, interrupt, stopRecorder, stopRecognition, startRecorder, t]);
 
   /* ---------------------------------------------------------------- *
    * Start and end
@@ -557,6 +586,9 @@ export function VoiceCall({
     setUsingDeviceVoice(false);
     setTypedFallback(false);
     setCallState("connecting");
+    // Each call gets a fresh chance at live recognition — the earlier
+    // failure may have been a transient network blip, not a permanent one.
+    recognitionDeadRef.current = false;
 
     if (!navigator.mediaDevices?.getUserMedia) {
       setTypedFallback(true);

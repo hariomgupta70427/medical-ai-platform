@@ -956,6 +956,7 @@ const en: Record<string, string> = {
   "meta.chatsDesc": "Open, rename or delete the chats saved to your MediAI account.",
   "home.urgencyScale": "The urgency scale",
   "call.noSpeechHeard": "Didn't catch anything yet — you can also type your question below.",
+  "call.usingServerStt": "Live recognition isn't responding here — switched to a short recording instead. Speak, then pause.",
 };
 
 const hi: Record<string, string> = {
@@ -1868,6 +1869,7 @@ const hi: Record<string, string> = {
   "meta.chatsDesc": "अपने MediAI खाते में सहेजी गई चैट्स खोलें, नाम बदलें या हटाएँ।",
   "home.urgencyScale": "आपातकाल पैमाना",
   "call.noSpeechHeard": "अभी कुछ सुनाई नहीं दिया — आप नीचे अपना सवाल टाइप भी कर सकते हैं।",
+  "call.usingServerStt": "यहाँ लाइव पहचान जवाब नहीं दे रही — इसके बजाय एक छोटी रिकॉर्डिंग शुरू की गई है। बोलिए, फिर रुक जाइए।",
 };
 
 const hiLatn: Record<string, string> = {
@@ -2780,6 +2782,7 @@ const hiLatn: Record<string, string> = {
   "meta.chatsDesc": "Apne MediAI account mein save hui chats kholo, naam badlo ya hatao.",
   "home.urgencyScale": "Urgency scale",
   "call.noSpeechHeard": "Abhi kuch sunayi nahi diya — aap neeche apna sawaal type bhi kar sakte hain.",
+  "call.usingServerStt": "Yahan live recognition jawaab nahi de rahi — iske bajaye ek chhoti recording shuru ki gayi hai. Boliye, phir ruk jaiye.",
 };
 
 export const DICTIONARIES: Record<Locale, Record<string, string>> = {
